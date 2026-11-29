@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=weimarnetz-owm-exporter
 PKG_VERSION:=2.0.0
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 PKG_LICENSE:=GPL-2.0-only
 
 include $(INCLUDE_DIR)/package.mk
@@ -12,6 +12,7 @@ define Package/weimarnetz-owm-exporter
   CATEGORY:=Utilities
   TITLE:=Weimarnetz owm json exporter
   PKGARCH:=all
+  # weimarnetz-ffwizard >= 2.2.0 ships the weimarnetz.http ucode module
   DEPENDS:=+weimarnetz-ffwizard
   # runtime only: listed in the package, but not built along with it
   EXTRA_DEPENDS:=olsrd-mod-jsoninfo (>=0), ca-bundle (>=0), \

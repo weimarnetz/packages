@@ -16,13 +16,11 @@ let bus = require('ubus').connect();
 let uci = require('uci').cursor();
 let resolv = require('resolv');
 let socket = require('socket');
-let uloop = require('uloop');
-let uclient = require('uclient');
+let http = require('weimarnetz.http');
 
 const OWM_API_VER = 1.0;
 const HTTP_TIMEOUT_MS = 30000;
 const OLSR_TIMEOUT_MS = 5000;
-const CA_BUNDLE = '/etc/ssl/certs/ca-certificates.crt';
 
 function usage() {
 	print(`owm - Tool for registering routers at the community map
@@ -263,52 +261,6 @@ function build_json_data() {
 	return data;
 }
 
-// HTTP(S) PUT via libuclient (ucode-mod-uclient), no external tools.
-// Returns { status, body } or { error }.
-function http_put(url, body) {
-	let res = { status: 0, body: '' };
-	let uc;
-
-	uloop.init();
-	uc = uclient.new(url, null, {
-		header_done: () => { res.status = uc.status()?.status ?? 0; },
-		data_read: () => {
-			let d;
-			while (length(d = uc.read()) > 0)
-				res.body += d;
-		},
-		data_eof: () => uloop.end(),
-		error: (cb, code) => { res.error = `connection error ${code}`; uloop.end(); }
-	});
-	if (!uc)
-		return { error: 'invalid URL' };
-
-	if (match(url, /^https:/) &&
-	    !uc.ssl_init({ ca_files: [CA_BUNDLE], verify: true })) {
-		uc.free();
-		return { error: 'cannot initialize TLS (is libustream-* installed?)' };
-	}
-
-	let timer = uloop.timer(HTTP_TIMEOUT_MS, () => {
-		res.error = 'timeout';
-		uloop.end();
-	});
-
-	if (!uc.connect())
-		res.error = 'cannot connect';
-	else if (!uc.request('PUT', {
-			headers: { 'Content-Type': 'application/json', 'User-Agent': 'owm' },
-			post_data: body
-		}))
-		res.error = 'cannot send request';
-	else
-		uloop.run();
-
-	timer.cancel();
-	uc.free();
-	return res;
-}
-
 function send_to_server(json_str, hostname) {
 	let api = uci.get('freifunk', 'community', 'owm_api');
 	if (!api) {
@@ -326,7 +278,12 @@ function send_to_server(json_str, hostname) {
 	}
 
 	let url = `${api}/update_node/${hostname}.olsr`;
-	let res = http_put(url, json_str);
+	let res = http.request('PUT', url, {
+		headers: { 'Content-Type': 'application/json' },
+		body: json_str,
+		user_agent: 'owm',
+		timeout: HTTP_TIMEOUT_MS
+	});
 
 	if (res.error || res.status < 200 || res.status > 299) {
 		log('err', `OWM update to ${url} failed: ${res.error ?? 'HTTP status ' + res.status}`);
