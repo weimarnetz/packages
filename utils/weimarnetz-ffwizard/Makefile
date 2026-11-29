@@ -3,8 +3,8 @@ FFWIZARD_DIR:=$(dir $(abspath $(lastword $(MAKEFILE_LIST))))
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=weimarnetz-ffwizard
-PKG_VERSION:=2.1.0
-PKG_RELEASE:=2
+PKG_VERSION:=2.2.0
+PKG_RELEASE:=1
 
 WEIMARNETZ_VENDOR_URL:=https://github.com/weimarnetz/packages/utils/weimarnetz-ffwizard
 
@@ -20,6 +20,10 @@ define Package/weimarnetz-ffwizard
   SECTION:=utils
   CATEGORY:=Utilities
   DEPENDS:=+resolveip +freifunk-common
+  # runtime only: listed in the package, but not built along with it
+  EXTRA_DEPENDS:=ca-bundle (>=0), \
+	ucode (>=0), ucode-mod-fs (>=0), ucode-mod-ubus (>=0), ucode-mod-uci (>=0), \
+	ucode-mod-uloop (>=0), ucode-mod-uclient (>=0)
   TITLE:=Weimarnetz Scripts
   URL:=https://github.com/weimarnetz/packages/utils/weimarnetz-ffwizard
 endef
