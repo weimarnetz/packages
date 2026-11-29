@@ -1,20 +1,4 @@
-// weimarnetz.registrator - client for the Weimarnetz registrator
-// (https://github.com/weimarnetz/registrator), which hands out the
-// nodenumber for a router's MAC address.
-//
-// Every function returns the object that the ubus object "registrator"
-// has always returned (LuCI, owm and luci-app-owm read it):
-//   { success: bool, code: int, message: string, nodenumber: int }
-// nodenumber is -1 if there is none.
-//
-// Server behaviour (RegistratorController.kt):
-//   GET  knotenByMac?mac=M  200 + node | 404, empty body
-//   POST knoten?mac=M       201 new node | 303 + node already registered for M
-//   PUT  knoten/N?mac=M     201 N was free and M unknown | 200 N belongs to M
-//                           401 N belongs to another MAC (result = that node)
-//                               or M is registered with another number (result = null)
-//                           500, empty body, if N is out of range
-//
+// weimarnetz.registrator - nodenumber client, see README.md
 // SPDX-License-Identifier: GPL-2.0-only
 
 'use strict';
@@ -88,7 +72,6 @@ function base_url() {
 	return `${server}/${network}`;
 }
 
-// -> { status, data, error }; data is the JSON body or null
 function call(method, path) {
 	let res = http.request_json(method, `${base_url()}/${path}`, {
 		user_agent: 'registrator',
@@ -104,9 +87,7 @@ function number_of(res) {
 	return valid_nodenumber(n) ? n : null;
 }
 
-// --- server calls ------------------------------------------------------
-
-// -> { state: 'found', number } | { state: 'unknown' } | { state: 'error', code }
+// -> { state: 'found'|'unknown'|'error', number, code }
 function lookup(mac) {
 	let res = call('GET', `knotenByMac?mac=${mac}`);
 	if (res.error)
@@ -140,8 +121,6 @@ function put(mac, n) {
 	return result(false, res.status, `Registrator: Failed to update/register node with mac address ${mac}`);
 }
 
-// --- public API --------------------------------------------------------
-
 function status() {
 	let mac = get_mac();
 	if (!mac)
@@ -160,7 +139,6 @@ function status() {
 	return result(false, l.code, MSG_CONNECT);
 }
 
-// Get the next free nodenumber, or the one the server already has for this MAC.
 function register() {
 	let mac = get_mac();
 	if (!mac)
@@ -185,8 +163,6 @@ function register() {
 	return result(false, res.status || 500, `Registrator: Failed to update/register node with mac address ${mac}`);
 }
 
-// Called hourly by cron. Keeps the server entry alive and makes sure the
-// local nodenumber matches the server.
 function heartbeat() {
 	let mac = get_mac();
 	if (!mac)
@@ -195,13 +171,13 @@ function heartbeat() {
 	let local = local_nodenumber();
 	let l = lookup(mac);
 
-	// server down or broken: never touch the local configuration
+	// server unreachable: keep local config
 	if (l.state == 'error') {
 		log('err', 'could not connect to the registrator service');
 		return result(false, l.code, MSG_CONNECT);
 	}
 
-	// the server knows this router: its number wins
+	// server number wins
 	if (l.state == 'found') {
 		if (l.number != local) {
 			log('notice', `server has nodenumber ${l.number} for mac ${mac}, local is ${local}, adopting it`);
@@ -211,7 +187,7 @@ function heartbeat() {
 		return put(mac, l.number);
 	}
 
-	// unknown MAC: claim the local number again, or get a new one
+	// unknown MAC: reclaim local number, else get a new one
 	if (valid_nodenumber(local)) {
 		let r = put(mac, local);
 		if (r.code != 401)
@@ -221,7 +197,6 @@ function heartbeat() {
 	return register();
 }
 
-// Register this router with a number chosen by the user and store it.
 function given_number(n) {
 	n = int(n);
 	if (!valid_nodenumber(n))

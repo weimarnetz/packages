@@ -1,11 +1,7 @@
 #!/usr/bin/env ucode
 
-// rpcd exec plugin: ubus object "registrator"
-//
-// An exec plugin on purpose: every call talks to the registrator server and
-// may take until the HTTP timeout. As its own process it does not block rpcd
-// meanwhile, an rpcd ucode plugin would.
-//
+// rpcd exec plugin for ubus object "registrator", see README.md
+// (exec, not ucode plugin: HTTP calls would block rpcd)
 // SPDX-License-Identifier: GPL-2.0-only
 
 'use strict';

@@ -1,0 +1,92 @@
+# weimarnetz-ffwizard
+
+## registrator
+
+Gets and keeps the nodenumber (Knotennummer) of a router from the
+[registrator server](https://github.com/weimarnetz/registrator). The router
+identifies itself by the MAC address of its LAN device (WAN if there is no LAN).
+
+| File | Purpose |
+|---|---|
+| `/usr/share/ucode/weimarnetz/registrator.uc` | logic |
+| `/usr/sbin/registrator` | CLI, cron runs `registrator heartbeat` hourly |
+| `/usr/libexec/rpcd/registrator` | ubus object `registrator` (rpcd exec plugin) |
+
+Configuration:
+
+- `freifunk.community.registrator`: server URL, default `https://reg.weimarnetz.de`
+- `ffwizard.settings.ipschema`: network on the server, default `ffweimar`
+- `ffwizard.settings.nodenumber`: local nodenumber, `-1` after installation
+
+### Commands
+
+The CLI and ubus offer the same commands:
+
+| Command | What it does |
+|---|---|
+| `status` | Asks the server which nodenumber belongs to this MAC. |
+| `heartbeat` | Keeps the registration alive and fixes the local nodenumber (see below). |
+| `register` | Gets the number the server has for this MAC, or the next free one, and stores it. |
+| `given_number <n>` | Registers number `n` (2–1000) for this MAC and stores it. ubus takes `{"nodenumber": n}`. `heartbeat <n>` is an alias kept for compatibility. |
+
+Every command returns the same JSON object. LuCI, owm and luci-app-owm read it,
+so the format must stay as it is:
+
+```json
+{ "success": true, "code": 200, "message": "…", "nodenumber": 42 }
+```
+
+`nodenumber` is `-1` if there is none. The CLI exits with 1 if `success` is false.
+
+### Heartbeat
+
+1. Look up the MAC on the server. If the server cannot be reached, nothing changes.
+2. If the server knows the MAC, its number wins. A different local number is overwritten.
+   Then send a heartbeat (PUT) for that number.
+3. If the server does not know the MAC and the local number is valid, claim the local
+   number again with a PUT.
+4. If that number belongs to another router now (401), or there is no valid local
+   number, register a new one with a POST.
+
+After the local nodenumber changes, `reload_config` makes ffwizard apply it.
+
+### Server API
+
+Paths are below `<server>/<ipschema>/`. The responses below were read from
+`RegistratorController.kt`:
+
+| Request | Response |
+|---|---|
+| `GET knotenByMac?mac=M` | 200 with the node, or 404 with an empty body |
+| `POST knoten?mac=M` | 201 for a new node, or 303 with the existing node if M is already registered |
+| `PUT knoten/N?mac=M` | 201 if N was free and M was unknown<br>200 if N belongs to M<br>401 if N belongs to another MAC (`result` is that node)<br>401 if M is registered with another number (`result` is null)<br>500 with an empty body if N is out of range (2–1000) |
+
+The node is in `result`, its number in `result.number`. The server does not
+check a password, and it does not expire entries: `lease-days` is never applied.
+
+## weimarnetz.http
+
+A small blocking HTTP(S) client on top of libuclient (`ucode-mod-uclient`).
+The registrator and owm use it.
+
+```js
+let http = require('weimarnetz.http');
+
+let res = http.request('PUT', url, {
+	body: '{"a":1}',                                  // optional
+	headers: { 'Content-Type': 'application/json' },  // optional
+	user_agent: 'owm',                                // default 'weimarnetz'
+	timeout: 10000,                                   // ms, default 15000
+	ca_file: '/etc/ssl/certs/ca-certificates.crt'     // default
+});
+// { status: 200, body: '…' } or { status: 0, body: '', error: '…' }
+
+let r = http.request_json('GET', url);  // also sets r.data: the parsed JSON, or null
+```
+
+- HTTPS needs `ca-bundle` and a `libustream-*` package. Certificates are verified.
+- Redirects are not followed, the 3xx response is returned as it is.
+- The timeout applies to connect (via `set_timeout`, otherwise libuclient blocks for
+  30s) and to the whole request.
+- Each call runs its own uloop, so it does not work inside a running uloop, for
+  example in an rpcd ucode plugin. That is why the registrator is an rpcd exec plugin.
