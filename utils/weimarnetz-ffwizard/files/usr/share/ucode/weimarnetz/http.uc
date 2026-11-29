@@ -1,18 +1,4 @@
-// weimarnetz.http - minimal HTTP(S) client on top of libuclient
-//
-//   let http = require('weimarnetz.http');
-//   let res = http.request('PUT', 'https://example.org/x', {
-//           body: '{"a":1}',
-//           headers: { 'Content-Type': 'application/json' },
-//           timeout: 10000
-//   });
-//   // => { status: 200, body: '...' }  or  { status: 0, body: '', error: '...' }
-//
-// The call blocks until the response is complete or the timeout hits. It
-// runs its own uloop, so do not use it from inside a running uloop (e.g. an
-// rpcd ucode plugin); exec plugins and CLI scripts are fine.
-// Redirects are not followed, the 3xx response is returned as is.
-//
+// weimarnetz.http - blocking HTTP(S) client on libuclient, see README.md
 // SPDX-License-Identifier: GPL-2.0-only
 
 'use strict';
@@ -49,7 +35,7 @@ function request(method, url, opts) {
 
 	let timeout = opts.timeout ?? DEFAULT_TIMEOUT_MS;
 
-	// connect() blocks; without this it waits for libuclient's default of 30s
+	// connect() blocks, by default for 30s
 	uc.set_timeout(timeout);
 
 	if (match(url, /^https:/) &&
@@ -66,7 +52,6 @@ function request(method, url, opts) {
 	if (opts.body != null)
 		req.post_data = opts.body;
 
-	// overall limit for the whole response
 	let timer = uloop.timer(timeout, () => {
 		res.error = 'timeout';
 		uloop.end();
@@ -84,8 +69,7 @@ function request(method, url, opts) {
 	return res;
 }
 
-// Like request(), additionally parses the body: res.data is the decoded JSON,
-// or null for an empty or non-JSON body.
+// like request(), plus res.data: parsed JSON body or null
 function request_json(method, url, opts) {
 	let res = request(method, url, opts);
 	res.data = null;

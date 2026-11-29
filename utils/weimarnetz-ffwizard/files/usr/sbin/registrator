@@ -1,32 +1,22 @@
 #!/usr/bin/env ucode
 
-// registrator - maintains the nodenumber (Knotennummer) of this router
-// see https://github.com/weimarnetz/registrator
-//
+// registrator CLI, see README.md
 // SPDX-License-Identifier: GPL-2.0-only
 
 'use strict';
 
 function usage() {
 	print(`registrator - maintains the knotennummer for routers
-
 see https://github.com/weimarnetz/registrator
 
 Usage: /usr/sbin/registrator <status|heartbeat|register|given_number <nodenumber>>
-
-  status        ask the server which nodenumber belongs to this router
-  heartbeat     keep the registration alive; adopts the server's nodenumber
-                or registers a new one if necessary (run hourly by cron)
-  register      get the nodenumber for this router, a new one if needed
-  given_number  register this router with the given nodenumber and store it
-                ("heartbeat <nodenumber>" does the same, for compatibility)
-
 `);
 }
 
 let cmd = ARGV[0];
 let arg = ARGV[1];
 
+// legacy: "heartbeat <n>"
 if (cmd == 'heartbeat' && arg != null)
 	cmd = 'given_number';
 
