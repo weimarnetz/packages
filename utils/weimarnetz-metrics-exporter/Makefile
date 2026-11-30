@@ -2,7 +2,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=weimarnetz-metrics-exporter
 PKG_VERSION:=1.1.2
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -11,7 +11,9 @@ define Package/weimarnetz-metrics-exporter
   CATEGORY:=Utilities
   TITLE:=Weimarnetz metrics exporter
   PKGARCH:=all
-  DEPENDS:=+weimarnetz-ffwizard +!PACKAGE_luci-app-olsr:weimarnetz-olsrinfo
+  DEPENDS:=+weimarnetz-ffwizard
+  # ubus olsrinfo comes from luci-app-olsr or weimarnetz-olsrinfo (they
+  # conflict); the image package list has to pick one of them
   # runtime only: listed in the package, but not built along with it
   EXTRA_DEPENDS:=olsrd-mod-jsoninfo (>=0), prometheus-node-exporter-ucode (>=0)
 endef

@@ -12,10 +12,13 @@ if (show_client_count == 1) {
     client_count = dnsmasq.leases_allocated_4 - dnsmasq.leases_pruned_4;
 }
 
-const olsrlinks = ubus.call("olsrinfo", "getjsondata", {otable: "links" ,v4_port: 9090, v6_port: 9090});
-const olsr_link_number = length(json(olsrlinks.jsonreq4).links);
-const olsrhna = ubus.call("olsrinfo", "getjsondata", {otable: "hna" ,v4_port: 9090, v6_port: 9090});
-const is_gateway = length(filter(json(olsrhna.jsonreq4).hna, x => x.destination == "0.0.0.0" && x.validityTime == 0)) != 0;
+// olsrinfo may be missing (neither luci-app-olsr nor weimarnetz-olsrinfo)
+function olsr_table(t) {
+	const r = ubus.call("olsrinfo", "getjsondata", {otable: t, v4_port: 9090, v6_port: 9090});
+	return (r?.jsonreq4 ? json(r.jsonreq4)?.[t] : null) || [];
+}
+const olsr_link_number = length(olsr_table("links"));
+const is_gateway = length(filter(olsr_table("hna"), x => x.destination == "0.0.0.0" && x.validityTime == 0)) != 0;
 
 const node = ctx.get_first("ffwizard", "node", "nodenumber") || "unknown";
 const hostname = ctx.get_first("system", "system", "hostname") || "unknown";
