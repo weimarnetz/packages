@@ -4,7 +4,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=weimarnetz-feed-apk
 PKG_VERSION:=1.0.1
-PKG_RELEASE:=1
+PKG_RELEASE:=2
 
 PKG_BUILD_DIR:=$(BUILD_DIR)/$(PKG_NAME)
 
@@ -22,8 +22,9 @@ define Package/weimarnetz-feed-apk
 endef
 
 define Package/weimarnetz-feed-apk/description
-  Configures the Weimarnetz and Freifunk package repositories for apk
-  and installs the feed signing key for package verification.
+  Configures the Weimarnetz and Freifunk package repositories for apk,
+  installs the feed signing key for package verification and sets the
+  Weimarnetz ASU as upgrade server.
 endef
 
 define Build/Prepare
@@ -41,6 +42,8 @@ define Package/weimarnetz-feed-apk/install
 	$(INSTALL_DATA) $(FEED_APK_DIR)/files/public-key.pem $(1)/etc/apk/keys/weimarnetz-public-key.pem
 	echo "$(FEED_URL)/weimarnetz_packages/packages.adb" > $(1)/etc/apk/repositories.d/weimarnetz.list
 	echo "$(FEED_URL)/freifunk_packages/packages.adb" >> $(1)/etc/apk/repositories.d/weimarnetz.list
+	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) $(FEED_APK_DIR)/files/90-weimarnetz-asu $(1)/etc/uci-defaults/
 endef
 
 $(eval $(call BuildPackage,weimarnetz-feed-apk))

@@ -1,0 +1,18 @@
+#!/bin/sh
+# Weimarnetz-ASU als Upgrade-Server für owut, auc und LuCI.
+# Ein selbst gesetzter Server bleibt erhalten, nur der OpenWrt-Standard wird ersetzt.
+
+ASU_URL="https://asu.weimarnetz.de"
+
+[ -f /etc/config/attendedsysupgrade ] || touch /etc/config/attendedsysupgrade
+uci -q get attendedsysupgrade.server >/dev/null ||
+	uci set attendedsysupgrade.server=server
+
+case "$(uci -q get attendedsysupgrade.server.url)" in
+"" | *sysupgrade.openwrt.org*)
+	uci set attendedsysupgrade.server.url="$ASU_URL"
+	uci commit attendedsysupgrade
+	;;
+esac
+
+exit 0
