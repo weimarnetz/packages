@@ -90,3 +90,38 @@ let r = http.request_json('GET', url);  // also sets r.data: the parsed JSON, or
   30s) and to the whole request.
 - Each call runs its own uloop, so it does not work inside a running uloop, for
   example in an rpcd ucode plugin. That is why the registrator is an rpcd exec plugin.
+
+## weimarnetz.ipsystem
+
+Derives all networks of a node from its nodenumber (2–1020, `10.63.x.y`).
+
+```js
+let ipsystem = require('weimarnetz.ipsystem');
+
+let nets = ipsystem.node2nets(16);   // null if out of range
+// { node_net: '10.63.16.1/26', wifi: '10.63.16.1/27', lan: '10.63.16.33/28',
+//   radio0_mesh: '10.63.16.48/32', radio1_mesh: …, radio0_11s: …, radio1_11s: …,
+//   vpn_ip: '10.63.16.62/16', roaming_block: '100.64.0.1/10',
+//   roaming_net: '100.65.14.0/24', roaming_gw: '100.64.0.1',
+//   roaming_dhcp_offset: 69119 }
+
+ipsystem.cidr('10.63.16.33/28');
+// { ip, prefix: 28, netmask, network, broadcast, size: 16 }, replaces ipcalc.sh
+```
+
+Nodes above 255 continue in the next /26 of the fourth octet (256 → `10.63.1.65/26`).
+Every node gets its own /24 for roaming DHCP, starting at `100.65.0.0/24` for node 2.
+
+`/usr/lib/weimarnetz/ipsystem.sh` keeps `node2nets_json <n>` for shell scripts. It
+prints the same object as JSON (`roaming_dhcp_offset` as a string, like before)
+and also sources jshn.
+
+## Tests
+
+`tests/run.sh <test>` runs a test in OpenWrt 24.10 and 25.12 rootfs containers
+(Docker). `tests/old/` holds the shell versions that the ucode ports are compared
+with.
+
+| Test | What it checks |
+|---|---|
+| `ipsystem.sh` | `node2nets` against the old shell code for all nodenumbers and invalid input, `cidr` against `ipcalc.sh` |
