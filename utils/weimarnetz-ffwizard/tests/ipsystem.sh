@@ -1,14 +1,20 @@
 #!/bin/sh
 # compares weimarnetz.ipsystem with the old shell implementation (tests/old),
 # runs inside an OpenWrt rootfs container, see tests/run.sh
-PKG=/pkg
+PKG=/repo/utils/weimarnetz-ffwizard
 fail=0
 
 mkdir -p /usr/share/ucode/weimarnetz
 cp $PKG/files/usr/share/ucode/weimarnetz/ipsystem.uc /usr/share/ucode/weimarnetz/
 
 old() { ( . $PKG/tests/old/ipsystem.sh; node2nets_json "$1" ) 2>/dev/null; }
-new() { ( . $PKG/files/usr/lib/weimarnetz/ipsystem.sh; node2nets_json "$1" ) 2>/dev/null; }
+# same output format as the old function, roaming_dhcp_offset was a string there
+new() {
+	ucode -e 'let n = require("weimarnetz.ipsystem").node2nets(ARGV[0]);
+		if (!n) exit(1);
+		n.roaming_dhcp_offset = "" + n.roaming_dhcp_offset;
+		printf("%J\n", n);' -- "$1"
+}
 
 out=/tmp/ipsystem.cmp
 : > $out

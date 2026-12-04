@@ -91,6 +91,54 @@ let r = http.request_json('GET', url);  // also sets r.data: the parsed JSON, or
 - Each call runs its own uloop, so it does not work inside a running uloop, for
   example in an rpcd ucode plugin. That is why the registrator is an rpcd exec plugin.
 
+## ffwizard
+
+`/usr/sbin/ffwizard` applies the ffwizard config to the system. procd runs it
+on every change of `/etc/config/ffwizard` (`/etc/init.d/ffwizard reload`).
+
+1. Marks the current ffwizard config as seen in `/var/run/config.md5`, so the
+   `reload_config` at the end does not start ffwizard a second time.
+2. Without a valid nodenumber it stores a temporary random one (1001–1019).
+3. Runs the ucode modules in `/usr/share/ucode/weimarnetz/ffwizard/*.uc` in
+   order. All changes go into one uci cursor. If a module fails, everything is
+   reverted and ffwizard stops with exit code 1, without touching anything else.
+   Otherwise all changes are committed, and then each module's `services()` runs.
+4. Runs the shell modules in `/usr/lib/ffwizard.d/*` (also from other packages)
+   via `/usr/lib/weimarnetz/ffwizard-legacy.sh`. They share one shell, like
+   before.
+5. Calls `ubus call uci reload_config`.
+
+A ucode module looks like this:
+
+```js
+'use strict';
+
+return {
+	// stage uci changes; return false or die() to revert everything
+	process: (ctx) => {
+		ctx.cursor.set('system', '@system[0]', 'zonename', 'Europe/Berlin');
+		return true;
+	},
+	// optional: start/stop services after the commit
+	services: (ctx) => {},
+};
+```
+
+`ctx` has:
+
+| Key | Content |
+|---|---|
+| `cursor` | the shared uci cursor |
+| `log(msg)` | logs to syslog and stderr with tag `ffwizard` |
+| `nodenumber` | int |
+| `random` | true if the nodenumber is a temporary random one |
+| `nets` | `ipsystem.node2nets(nodenumber)`, null if out of range |
+| `community` | `freifunk.community.name`, default `Weimar` |
+| `profile` | the `profile` section of `profile_<community>` |
+
+Shell modules get `$nodenumber`, `$randomnode` (`true`/`false`), `$community`
+and `$nodedata` (`nets` as JSON), with `/lib/functions.sh` and jshn loaded.
+
 ## weimarnetz.ipsystem
 
 Derives all networks of a node from its nodenumber (2–1020, `10.63.x.y`).
@@ -112,16 +160,32 @@ ipsystem.cidr('10.63.16.33/28');
 Nodes above 255 continue in the next /26 of the fourth octet (256 → `10.63.1.65/26`).
 Every node gets its own /24 for roaming DHCP, starting at `100.65.0.0/24` for node 2.
 
-`/usr/lib/weimarnetz/ipsystem.sh` keeps `node2nets_json <n>` for shell scripts. It
-prints the same object as JSON (`roaming_dhcp_offset` as a string, like before)
-and also sources jshn.
+Shell modules in `ffwizard.d` get the same object as JSON in `$nodedata`, see
+[ffwizard](#ffwizard).
 
 ## Tests
 
-`tests/run.sh <test>` runs a test in OpenWrt 24.10 and 25.12 rootfs containers
-(Docker). `tests/old/` holds the shell versions that the ucode ports are compared
+`tests/run.sh <test> [image...]` runs a test in OpenWrt rootfs containers
+(Docker), by default 24.10 and 25.12. It exits with 1 if a test fails.
+
+```sh
+sh utils/weimarnetz-ffwizard/tests/run.sh engine.sh
+sh utils/weimarnetz-ffwizard/tests/run.sh ipsystem.sh openwrt/rootfs:x86-64-25.12.0
+```
+
+The workflow `.github/workflows/ffwizard-tests.yml` runs all tests on both
+releases for pushes and pull requests that touch ffwizard or the ffwizard
+modules of fastd and metrics. If a test fails, `tests/out/` is uploaded as an
+artifact. `tests/old/` holds the shell versions that the ucode ports are compared
 with.
 
 | Test | What it checks |
 |---|---|
 | `ipsystem.sh` | `node2nets` against the old shell code for all nodenumbers and invalid input, `cidr` against `ipcalc.sh` |
+| `engine.sh` | golden test: old shell engine and new engine on the same `fixtures/`, then compares the configs (`uci export`), `/etc/hosts.ff`, `sysctl.conf`, `config.md5`, `/etc/rc.d` and the calls of the stubs |
+| `modules.sh` | module loader: commit and services on success, revert and nothing else on failure |
+
+For `engine.sh`, `stubs/` replaces ubus (iwinfo, board), `wifi config`, `iw`,
+`sysctl` and the init scripts. Each fixture can provide `wifi-detect` (uci batch
+for `wifi config`), `hwmodes.phyN` and `iw.phyN`. `run.sh` writes the results to
+`tests/out/` and shows a diff if old and new differ.

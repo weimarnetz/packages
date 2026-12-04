@@ -1,43 +1,133 @@
-#!/bin/sh
+#!/usr/bin/ucode
+// ffwizard - applies the ffwizard config to the system, see README.md
+// SPDX-License-Identifier: GPL-2.0-only
 
-. /lib/functions.sh
-. /usr/share/libubox/jshn.sh
-. /usr/lib/weimarnetz/ipsystem.sh 
+'use strict';
 
-log() {
-        logger -s -t ffwizard "$@"
+import { glob, basename, open, readfile, writefile, popen } from 'fs';
+
+let ipsystem = require('weimarnetz.ipsystem');
+let cursor = require('uci').cursor();
+
+const MODULE_DIR = '/usr/share/ucode/weimarnetz/ffwizard';
+const LEGACY_DIR = '/usr/lib/ffwizard.d';
+const LEGACY_RUNNER = '/usr/lib/weimarnetz/ffwizard-legacy.sh';
+const CONFIG_MD5 = '/var/run/config.md5';
+
+function log(msg) {
+	system([ 'logger', '-s', '-t', 'ffwizard', msg ]);
 }
 
-# dirty workaround to use reload_config. LuCI seems to save and apply another way, so this script would be called twice when we call config_reload at the end to apply other changes 
-# uci seems to write md5sums for config files to /var/fun/config.md5, this file is not updated when luci's save and reply runs, so the wizard would be executed a second time when we call reload_config at the end
-md5=$(uci show ffwizard |md5sum|cut -d ' ' -f1)
-sed -i "/ffwizard/c$md5  /var/run/config.check/ffwizard" /var/run/config.md5
+// LuCI's save & apply does not update config.md5, so our reload_config at the
+// end would trigger ffwizard a second time. Pretend we have seen this state.
+function mark_config_seen() {
+	let p = popen('uci show ffwizard | md5sum');
+	let md5 = split(p.read('all'), ' ')[0];
+	p.close();
 
-community=$(uci_get freifunk community name "Weimar")
+	let old = readfile(CONFIG_MD5);
+	if (old == null)
+		return;
 
-randomnode=false
-nodenumber=$(uci_get ffwizard settings nodenumber "-1")
-[ "$nodenumber" -gt 0 ] || {
-        log "error: wrong or missing node number, generating a temporary random one"
-        node_number_seed="$( dd if=/dev/urandom bs=2 count=1 2>&- | hexdump | if read line; then echo 0x${line#* }; fi )"
-        random_node_number="$(( $node_number_seed % 19 + 1001))"
-        log "info: We've got a new temporary node number: $random_node_number"
-        uci_set ffwizard settings nodenumber "$random_node_number"
-        uci_commit ffwizard
-        randomnode=true
-        nodenumber=$random_node_number
+	let lines = map(split(old, '\n'), l =>
+		index(l, 'ffwizard') >= 0 ? `${md5}  /var/run/config.check/ffwizard` : l);
+	writefile(CONFIG_MD5, join('\n', lines));
 }
 
-nodedata="$(node2nets_json "$nodenumber")" 
+function random_nodenumber() {
+	let f = open('/dev/urandom');
+	let b = f.read(2);
+	f.close();
+	// same range and byte order (hexdump) as before: 1001..1019
+	return ((ord(b, 1) << 8) | ord(b, 0)) % 19 + 1001;
+}
 
-wdir="/usr/lib/ffwizard.d"
-[ -d $wdir ] || return 0
-files="$(find $wdir -type f | sort)"
-[ -z "$files" ] && return 0
-for file in $files; do
-        log "procesing $file"
-        . "$file"
-done
+function nodenumber() {
+	let n = int(cursor.get('ffwizard', 'settings', 'nodenumber') ?? -1);
+	if (type(n) == 'int' && n > 0)
+		return { nodenumber: n, random: false };
 
-ubus call uci "reload_config"
-# vim: set filetype=sh ai noet ts=4 sw=4 sts=4 :
+	log('error: wrong or missing node number, generating a temporary random one');
+	n = random_nodenumber();
+	log(`info: We've got a new temporary node number: ${n}`);
+	cursor.set('ffwizard', 'settings', 'nodenumber', '' + n);
+	cursor.commit('ffwizard');
+	return { nodenumber: n, random: true };
+}
+
+function changed_configs() {
+	return keys(cursor.changes() ?? {});
+}
+
+// ucode modules: process(ctx) stages uci changes, all of them are committed
+// together or reverted; services(ctx) runs after the commit
+function run_modules(ctx) {
+	let mods = [];
+
+	for (let file in sort(glob(`${MODULE_DIR}/*.uc`) ?? [])) {
+		let name = replace(basename(file), /\.uc$/, '');
+		log(`processing ${name}`);
+		let mod = require(`weimarnetz.ffwizard.${name}`);
+		let ok;
+		try {
+			ok = mod.process(ctx);
+		}
+		catch (e) {
+			log(`${name}: ${e.message}`);
+			ok = false;
+		}
+		if (!ok) {
+			log(`module ${name} failed, reverting ${join(' ', changed_configs())}`);
+			for (let c in changed_configs())
+				cursor.revert(c);
+			return false;
+		}
+		push(mods, [ name, mod ]);
+	}
+
+	for (let c in changed_configs())
+		cursor.commit(c);
+
+	for (let m in mods) {
+		if (type(m[1].services) != 'function')
+			continue;
+		try {
+			m[1].services(ctx);
+		}
+		catch (e) {
+			log(`${m[0]} services: ${e.message}`);
+		}
+	}
+	return true;
+}
+
+// shell modules, also from other packages; they share one shell like before
+function run_legacy(ctx) {
+	let files = sort(glob(`${LEGACY_DIR}/*`) ?? []);
+	if (!length(files))
+		return;
+
+	system([ '/bin/sh', LEGACY_RUNNER,
+		'' + ctx.nodenumber, ctx.random ? 'true' : 'false', ctx.community,
+		ctx.nets ? sprintf('%J', { ...ctx.nets, roaming_dhcp_offset: '' + ctx.nets.roaming_dhcp_offset }) : '',
+		...files ]);
+}
+
+mark_config_seen();
+
+let ctx = {
+	cursor,
+	log,
+	community: cursor.get('freifunk', 'community', 'name') ?? 'Weimar',
+	...nodenumber(),
+};
+ctx.nets = ipsystem.node2nets(ctx.nodenumber);
+ctx.profile = cursor.get_all(`profile_${ctx.community}`, 'profile') ?? {};
+
+// on failure nothing was committed; leave the system as it is
+if (!run_modules(ctx))
+	exit(1);
+
+run_legacy(ctx);
+system('ubus call uci reload_config');
+exit(0);

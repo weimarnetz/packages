@@ -17,7 +17,7 @@ Bereits erledigt und live: owm-Exporter und Registrator (beide ucode, gemeinsame
 
 | # | Entscheidung | Begründung |
 |---|---|---|
-| 1 | Wir übernehmen Berlins Aufbau: ein Runner lädt `NN_name.uc`-Module mit `process(ctx)` auf einem gemeinsamen uci-Cursor. Bei einem Fehler folgt `revert()`, sonst ein einziges `commit()` und `reload_config`. Danach kommt eine eigene `services`-Stufe. | Bewährt und atomar |
+| 1 | Wir übernehmen Berlins Aufbau: ein Runner lädt `NN_name.uc`-Module mit `process(ctx)` auf einem gemeinsamen uci-Cursor. Bei einem Fehler folgt `revert()`, und ffwizard bricht ab, ohne Shell-Module und ohne `reload_config`. Sonst kommt ein einziges `commit()`, dann die Services. Die Services stehen als optionales `services(ctx)` im selben Modul, nicht wie bei Berlin in einem eigenen Verzeichnis. | Bewährt und atomar. Zusammengehöriges bleibt in einer Datei. |
 | 2 | Kein `runbefore`-Guard und keine config.json | Bei uns hängt alles an der Knotennummer. ffwizard läuft bei jeder Änderung an `ffwizard` erneut, und die Eingabe ist UCI. |
 | 3 | Module liegen in `/usr/share/ucode/weimarnetz/ffwizard/`. `/usr/lib/ffwizard.d/*.sh` läuft nur noch als Legacy-Schritt **nach** Commit und Services. | Wenn `.uc` und `.sh` gemischt nach Nummer laufen, braucht es einen Commit vor jedem Shell-Modul, und das atomare Revert geht verloren. fastd (40) und dhcp (60) hängen nicht voneinander ab. |
 | 4 | Zuerst 1:1 portieren, abgesichert durch einen Golden-Test. Fehlerkorrekturen kommen danach als eigene Commits mit erklärtem Diff. | Wir können Verhaltensänderungen gezielt prüfen |
@@ -29,11 +29,11 @@ Bereits erledigt und live: owm-Exporter und Registrator (beide ucode, gemeinsame
 
 Jeder Schritt ist ein eigener PR.
 
-1. **`weimarnetz.ipsystem`**
+1. **`weimarnetz.ipsystem`** *(erledigt)*
    - `node2nets(n)` wird eine reine Funktion und gibt ein Objekt zurück. Dazu kommen CIDR-Helfer (`netmask`, `network`, `prefix`).
-   - `ipsystem.sh` bleibt als Shim: `node2nets_json()` ruft ucode auf.
+   - `ipsystem.sh` entfällt. `60-dhcp.sh` nutzt `$nodedata` von der Engine, `vpnwatchdog` braucht nur jshn.
    - Test: Für alle Nummern von 2 bis 1020 muss die Ausgabe der alten Shell-Version mit der ucode-Version übereinstimmen.
-2. **Engine-Gerüst**
+2. **Engine-Gerüst** *(erledigt: Engine, `ffwizard-legacy.sh`, Tests `engine.sh` und `modules.sh`)*
    - `/usr/sbin/ffwizard` wird ucode. Es baut den Kontext `{ nodenumber, random, nets, community, profile }`.
    - Zufallsnummer und md5-Hack übernehmen wir 1:1.
    - Ablauf: Module, Commit, Services, Legacy-`.sh` (mit `nodedata`, `nodenumber`, `community` und `randomnode` in der Umgebung), zum Schluss `reload_config`.
@@ -44,7 +44,7 @@ Jeder Schritt ist ein eigener PR.
    - `30_olsrd`: 31 wird zum reinen Service-Schritt, olsrd6 bleibt aus.
    - `20_network`: wifi, iwinfo, `wifi config`.
 
-   Dienstaktionen (olsrd enable/restart, cron, sysctl) wandern in `services/`.
+   Dienstaktionen (olsrd enable/restart, cron, sysctl) wandern in `services(ctx)` des jeweiligen Moduls.
 4. **Externe Module** in ihren Paketen portieren: zuerst `40-metrics`, dann `40-fastd`. Danach braucht kein Modul mehr jshn und `nodedata`, und der Legacy-Schritt kann weg.
 5. **uci-defaults aufräumen** und ausrollen. Danach kommt Babel als erstes natives Modul.
 
@@ -58,6 +58,7 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 - `30-olsrd.ipv4.sh` `setup_ether` prüft `$device`, eine Variable, die aus `20-network` übrig ist.
 - `20-network.sh`: `bat_mesh` wird nie gesetzt, es gibt einen Tippfehler `{cfg}` und eine Verwechslung von `ffWizardDevice` und `ffwizardDevice`.
 - Die Zufallsnummer wird nach dem md5-Hack nach `ffwizard` committet und löst vermutlich einen zweiten Lauf aus.
+- `10-system.sh`: busybox `tr` kennt `[:upper:]` nicht, der Hostname wird deshalb `ffWeimar-…` statt `ffweimar-…`.
 - `10-system.sh` hängt bei jedem Lauf Werte an `/etc/sysctl.conf` an. Besser ist eine eigene Datei in `/etc/sysctl.d/`.
 
 ## Nicht im Umfang

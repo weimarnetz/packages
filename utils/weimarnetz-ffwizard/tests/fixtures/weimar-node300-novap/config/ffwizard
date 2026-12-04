@@ -1,0 +1,19 @@
+config node 'settings'
+	option ipschema 'ffweimar'
+	option enabled '1'
+	option nodenumber '300'
+	option hostname 'meinknoten'
+
+config ether 'lan'
+	option enabled '1'
+	option device 'lan'
+	option olsr_mesh '0'
+
+config wifi 'radio0'
+	option enabled '1'
+	option idx '0'
+	option olsr_mesh '1'
+	option vap '1'
+
+config fastd 'fastd'
+	option offload_l2tp '0'

@@ -1,7 +1,5 @@
 #!/bin/sh
 
-. /usr/lib/weimarnetz/ipsystem.sh
-
 log_dhcp() {
 	logger -s -t ffwizard_dhcp "$@"
 }
@@ -102,7 +100,6 @@ setup_wifi() {
 	[ "$enabled" -eq 0 ] && return
 	config_get ipv6 settings ipv6 "0"
 
-	local nodedata=$(node2nets_json $nodenumber)
 	json_init
 	json_load "$nodedata"
 	json_get_var dhcp_ip wifi
@@ -175,7 +172,6 @@ config_foreach setup_odhcpbase odhcpd
 #Setup ether and wifi
 config_load ffwizard
 config_get nodenumber settings nodenumber
-nodedata=$(node2nets_json $nodenumber)
 config_foreach setup_ether ether "$nodenumber" 
 config_foreach setup_wifi wifi "$nodenumber" 
 
