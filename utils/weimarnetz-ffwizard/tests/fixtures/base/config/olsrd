@@ -1,5 +1,6 @@
 config olsrd
 	option IpVersion '4'
+	option MainIp '10.0.0.1'
 
 config LoadPlugin
 	option library 'olsrd_txtinfo'

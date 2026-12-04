@@ -141,6 +141,7 @@ Modules in this package:
 | Module | What it does |
 |---|---|
 | `10_system` | hostname (only if it is `OpenWrt`, `LEDE`, empty or a random one: `ff<community>-<nr>`, e.g. `ffWeimar-42`), timezone, location; services: sysctl panic settings, cron |
+| `30_olsrd` | olsrd for IPv4: interfaces for enabled ether/wifi sections with `olsr_mesh`, HNA for the node network and custom `hna4` sections, base settings, all plugins found in `/usr/lib`. Without any mesh the olsrd config is left alone. Services: enable/restart or stop/disable olsrd, olsrd6 always off |
 | `60_dhcp` | dnsmasq (DNS servers, `.olsr` domain, olsr hosts if any enabled ether/wifi meshes), odhcpd not as main DHCP, DHCP pools for ether sections, `vap` and `roam`, none on `wan`; services: `/etc/hosts.ff` |
 
 Shell modules get `$nodenumber`, `$randomnode` (`true`/`false`), `$community`
@@ -194,5 +195,5 @@ with. Intended behaviour changes are applied there too, marked with `# changed:`
 
 For `engine.sh`, `stubs/` replaces ubus (iwinfo, board), `wifi config`, `iw`,
 `sysctl` and the init scripts. Each fixture can provide `wifi-detect` (uci batch
-for `wifi config`), `hwmodes.phyN` and `iw.phyN`. `run.sh` writes the results to
+for `wifi config`), `hwmodes.phyN`, `iw.phyN` and `enabled-services` (init scripts enabled before the run). The stub calls are compared sorted, because ucode modules start services after the commit. `run.sh` writes the results to
 `tests/out/` and shows a diff if old and new differ.

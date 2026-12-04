@@ -41,7 +41,7 @@ Jeder Schritt ist ein eigener PR.
 3. **Module portieren**, in dieser Reihenfolge:
    - `10_system` *(erledigt)*
    - `60_dhcp` *(erledigt)*
-   - `30_olsrd`: 31 wird zum reinen Service-Schritt, olsrd6 bleibt aus.
+   - `30_olsrd`: 31 wird zum reinen Service-Schritt, olsrd6 bleibt aus. *(erledigt)*
    - `20_network`: wifi, iwinfo, `wifi config`.
 
    Dienstaktionen (olsrd enable/restart, cron, sysctl) wandern in `services(ctx)` des jeweiligen Moduls.
@@ -55,7 +55,8 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 - `60-dhcp.sh` `setup_dhcpbase`: Bei `config_get ffwizard $cfg olsr_mesh` sind die Argumente vertauscht. `addnhosts` hängt deshalb an einer Variable, die aus einem anderen Modul übrig ist. *(behoben: olsr-Hosts, sobald irgendein aktiver ether-/wifi-Abschnitt Mesh hat)*
 - `60-dhcp.sh` `setup_roaming_dhcp` wird ohne `ipv6` aufgerufen. *(entfällt durch Entscheidung 5)*
 - `20-network.sh`: `ip6prefix` wird aus der falschen Section gelesen, und der Name passt nicht zu den Defaults. *(entfällt durch Entscheidung 5)*
-- `30-olsrd.ipv4.sh` `setup_ether` prüft `$device`, eine Variable, die aus `20-network` übrig ist.
+- `30-olsrd.ipv4.sh` `setup_ether` prüft `$device`, eine Variable, die aus `20-network` übrig ist. *(entfernt, die Prüfung griff nie)*
+- `30-olsrd.ipv4.sh` legt die Plugins in Verzeichnis-Reihenfolge an. *(jetzt sortiert, nur `/usr/lib`)*
 - `20-network.sh`: `bat_mesh` wird nie gesetzt, es gibt einen Tippfehler `{cfg}` und eine Verwechslung von `ffWizardDevice` und `ffwizardDevice`.
 - Die Zufallsnummer wird nach dem md5-Hack nach `ffwizard` committet und löst vermutlich einen zweiten Lauf aus.
 - `10-system.sh`: busybox `tr` kennt `[:upper:]` nicht und ersetzt stattdessen u→l und p→w. Automatisch erzeugte Hostnamen heißen deshalb `ffWeimar-…`, `ffCamblrg-…` und `ffMelsebach-…`. Das betrifft nur neue Knoten und Knoten mit Zufallsnamen, bestehende Namen werden nie neu erzeugt. *(behoben: Der Community-Name wird unverändert übernommen, also `ffWeimar`, `ffCamburg`, `ffMeusebach`.)*

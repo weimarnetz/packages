@@ -125,8 +125,7 @@ setup_ether() {
 	log_olsr4 "$cfg $enabled"
 	[ "$olsr_mesh" -eq 0 ] && return
 	
-	log_olsr4 "setup_ether: $cfg $device"
-	[ -z "$device" ] && return
+	# changed: no check of $device, a leftover from 20-network that was always set
 	log_olsr4 "Setup ether $cfg"
 	uci_add olsrd Interface ; iface_sec="$CONFIG_SECTION"
 	uci_set olsrd "$iface_sec" interface "$cfg"
@@ -232,7 +231,8 @@ if [ "$olsr_enabled" -eq 1 ] ; then
 	setup_InterfaceDefaults
 	
 	#Setup Plugin or disable
-	plugins=$(find /usr/lib -name "olsrd_*so*" -exec basename {} \;) 
+	# changed: only /usr/lib itself, sorted (was directory order)
+	plugins=$(find /usr/lib -maxdepth 1 -name "olsrd_*so*" -exec basename {} \; | sort)
 
 	for p in $plugins; do
 		uci_add olsrd LoadPlugin ; sec="$CONFIG_SECTION"

@@ -24,6 +24,10 @@ reset_state() {
 	rm -f /etc/rc.d/*
 	cp $T/fixtures/base/config/* /etc/config/
 	cp $T/fixtures/$1/config/* /etc/config/
+	# optional: services that are enabled before the run
+	for s in $(cat $T/fixtures/$1/enabled-services 2>/dev/null); do
+		ln -sf ../init.d/$s /etc/rc.d/S65$s
+	done
 	ln -s $T/fixtures/$1 /fixture
 	printf 'kernel.panic=3\n' > /etc/sysctl.conf
 	printf '00  /var/run/config.check/ffwizard\n11  /var/run/config.check/network\n' > /var/run/config.md5
@@ -51,9 +55,11 @@ snapshot() {
 	for c in $CONFIGS; do
 		echo "### uci $c"; uci -q export $c
 	done
-	for f in /etc/hosts.ff /etc/sysctl.conf /var/run/config.md5 /tmp/stub.log; do
+	for f in /etc/hosts.ff /etc/sysctl.conf /var/run/config.md5; do
 		echo "### $f"; cat $f 2>/dev/null
 	done
+	# sorted: ucode modules call services after the commit, the shell modules did it in between
+	echo "### /tmp/stub.log (sorted)"; sort /tmp/stub.log
 	echo "### /etc/rc.d"; ls /etc/rc.d
 }
 
