@@ -39,7 +39,7 @@ Jeder Schritt ist ein eigener PR.
    - Ablauf: Module, Commit, Services, Legacy-`.sh` (mit `nodedata`, `nodenumber`, `community` und `randomnode` in der Umgebung), zum Schluss `reload_config`.
    - Golden-Test-Harness in Containern für 24.10 und 25.12: Feste Eingabe-Configs (Profile, Mesh/VAP/Roaming an und aus) laufen durch die alte und die neue Engine. Danach vergleichen wir `uci export` für network, wireless, dhcp, olsrd und system.
 3. **Module portieren**, in dieser Reihenfolge:
-   - `10_system`
+   - `10_system` *(erledigt)*
    - `60_dhcp`
    - `30_olsrd`: 31 wird zum reinen Service-Schritt, olsrd6 bleibt aus.
    - `20_network`: wifi, iwinfo, `wifi config`.
@@ -58,7 +58,8 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 - `30-olsrd.ipv4.sh` `setup_ether` prüft `$device`, eine Variable, die aus `20-network` übrig ist.
 - `20-network.sh`: `bat_mesh` wird nie gesetzt, es gibt einen Tippfehler `{cfg}` und eine Verwechslung von `ffWizardDevice` und `ffwizardDevice`.
 - Die Zufallsnummer wird nach dem md5-Hack nach `ffwizard` committet und löst vermutlich einen zweiten Lauf aus.
-- `10-system.sh`: busybox `tr` kennt `[:upper:]` nicht, der Hostname wird deshalb `ffWeimar-…` statt `ffweimar-…`.
+- `10-system.sh`: busybox `tr` kennt `[:upper:]` nicht und ersetzt stattdessen u→l und p→w. Automatisch erzeugte Hostnamen heißen deshalb `ffWeimar-…`, `ffCamblrg-…` und `ffMelsebach-…`. Das betrifft nur neue Knoten und Knoten mit Zufallsnamen, bestehende Namen werden nie neu erzeugt. *(behoben: Der Community-Name wird unverändert übernommen, also `ffWeimar`, `ffCamburg`, `ffMeusebach`.)*
+- `10-system.sh`: Ändert sich die Knotennummer, behält der Knoten seinen alten Hostnamen, z. B. `ffWeimar-42` als Knoten 43. Neu erzeugt wird der Name nur aus `OpenWrt`, `LEDE`, einem leeren Namen oder einem Zufallsnamen.
 - `10-system.sh` hängt bei jedem Lauf Werte an `/etc/sysctl.conf` an. Besser ist eine eigene Datei in `/etc/sysctl.d/`.
 
 ## Nicht im Umfang

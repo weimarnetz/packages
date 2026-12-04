@@ -136,6 +136,12 @@ return {
 | `community` | `freifunk.community.name`, default `Weimar` |
 | `profile` | the `profile` section of `profile_<community>` |
 
+Modules in this package:
+
+| Module | What it does |
+|---|---|
+| `10_system` | hostname (only if it is `OpenWrt`, `LEDE`, empty or a random one: `ff<community>-<nr>`, e.g. `ffWeimar-42`), timezone, location; services: sysctl panic settings, cron |
+
 Shell modules get `$nodenumber`, `$randomnode` (`true`/`false`), `$community`
 and `$nodedata` (`nets` as JSON), with `/lib/functions.sh` and jshn loaded.
 
@@ -177,7 +183,7 @@ The workflow `.github/workflows/ffwizard-tests.yml` runs all tests on both
 releases for pushes and pull requests that touch ffwizard or the ffwizard
 modules of fastd and metrics. If a test fails, `tests/out/` is uploaded as an
 artifact. `tests/old/` holds the shell versions that the ucode ports are compared
-with.
+with. Intended behaviour changes are applied there too, marked with `# changed:`.
 
 | Test | What it checks |
 |---|---|

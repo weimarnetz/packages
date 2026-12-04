@@ -49,9 +49,10 @@ setup_system() {
 	if [ -z "$hostname" ] || [ "$hostname" = "LEDE" -o "$hostname" = "OpenWrt"  -o "$hostname" = "$random_hostname" ] ; then
 		if [ "$randomnode" = "true" ] ; then
 			random_string=$(tr -dc A-Za-z0-9 </dev/urandom | head -c 4)
-			hostname=$(echo "ff${community}" | tr '[:upper:]' '[:lower:]')-$nodenumber-random-$random_string
+			# changed: community as it is, busybox tr mangled it (ffCamblrg)
+			hostname="ff${community}-$nodenumber-random-$random_string"
 		else
-			hostname=$(echo "ff${community}" | tr '[:upper:]' '[:lower:]')-$nodenumber 
+			hostname="ff${community}-$nodenumber"
 		fi
 		uci_set system "$cfg" hostname "$hostname"
 	else
