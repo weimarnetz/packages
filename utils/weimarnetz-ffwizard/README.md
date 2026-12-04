@@ -141,6 +141,7 @@ Modules in this package:
 | Module | What it does |
 |---|---|
 | `10_system` | hostname (only if it is `OpenWrt`, `LEDE`, empty or a random one: `ff<community>-<nr>`, e.g. `ffWeimar-42`), timezone, location; services: sysctl panic settings, cron |
+| `60_dhcp` | dnsmasq (DNS servers, `.olsr` domain, olsr hosts if any enabled ether/wifi meshes), odhcpd not as main DHCP, DHCP pools for ether sections, `vap` and `roam`, none on `wan`; services: `/etc/hosts.ff` |
 
 Shell modules get `$nodenumber`, `$randomnode` (`true`/`false`), `$community`
 and `$nodedata` (`nets` as JSON), with `/lib/functions.sh` and jshn loaded.

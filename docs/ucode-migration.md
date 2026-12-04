@@ -40,7 +40,7 @@ Jeder Schritt ist ein eigener PR.
    - Golden-Test-Harness in Containern für 24.10 und 25.12: Feste Eingabe-Configs (Profile, Mesh/VAP/Roaming an und aus) laufen durch die alte und die neue Engine. Danach vergleichen wir `uci export` für network, wireless, dhcp, olsrd und system.
 3. **Module portieren**, in dieser Reihenfolge:
    - `10_system` *(erledigt)*
-   - `60_dhcp`
+   - `60_dhcp` *(erledigt)*
    - `30_olsrd`: 31 wird zum reinen Service-Schritt, olsrd6 bleibt aus.
    - `20_network`: wifi, iwinfo, `wifi config`.
 
@@ -52,7 +52,7 @@ Jeder Schritt ist ein eigener PR.
 
 Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidung 5 weg.
 
-- `60-dhcp.sh` `setup_dhcpbase`: Bei `config_get ffwizard $cfg olsr_mesh` sind die Argumente vertauscht. `addnhosts` hängt deshalb an einer Variable, die aus einem anderen Modul übrig ist.
+- `60-dhcp.sh` `setup_dhcpbase`: Bei `config_get ffwizard $cfg olsr_mesh` sind die Argumente vertauscht. `addnhosts` hängt deshalb an einer Variable, die aus einem anderen Modul übrig ist. *(behoben: olsr-Hosts, sobald irgendein aktiver ether-/wifi-Abschnitt Mesh hat)*
 - `60-dhcp.sh` `setup_roaming_dhcp` wird ohne `ipv6` aufgerufen. *(entfällt durch Entscheidung 5)*
 - `20-network.sh`: `ip6prefix` wird aus der falschen Section gelesen, und der Name passt nicht zu den Defaults. *(entfällt durch Entscheidung 5)*
 - `30-olsrd.ipv4.sh` `setup_ether` prüft `$device`, eine Variable, die aus `20-network` übrig ist.

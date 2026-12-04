@@ -37,12 +37,7 @@ setup_dhcp() {
 	uci_add_list dhcp $cfg_dhcp domain "olsr"
 	uci_add_list dhcp $cfg_dhcp domain "lan"
 	uci_add_list dhcp $cfg_dhcp domain "p2p"
-	[ "$ipv6" -eq 1 ] && {
-		uci_set dhcp $cfg_dhcp dhcpv6 "server"
-		uci_set dhcp $cfg_dhcp ra "server"
-		uci_set dhcp $cfg_dhcp ra_preference "low"
-		uci_set dhcp $cfg_dhcp ra_default "1"
-	}
+	# changed: no IPv6 (dhcpv6/ra), it moves to the babel module
 }
 
 setup_roaming_dhcp() {
@@ -70,12 +65,7 @@ setup_roaming_dhcp() {
 	uci_add_list dhcp $cfg_dhcp domain "olsr"
 	uci_add_list dhcp $cfg_dhcp domain "lan"
 	uci_add_list dhcp $cfg_dhcp domain "p2p"
-	if [ "$ipv6" -eq 1 ]; then
-		uci_set dhcp $cfg_dhcp dhcpv6 "server"
-		uci_set dhcp $cfg_dhcp ra "server"
-		uci_set dhcp $cfg_dhcp ra_preference "low"
-		uci_set dhcp $cfg_dhcp ra_default "1"
-	fi
+	# changed: no IPv6 (dhcpv6/ra), it moves to the babel module
 }
 
 setup_ether() {
@@ -127,8 +117,9 @@ setup_dhcpbase() {
 	uci_add_list dhcp $cfg server "5.1.66.255" #  https://ffmuc.net/wiki/doku.php?id=knb:dohdot
 	uci_add_list dhcp $cfg server "5.9.164.112" # https://digitalcourage.de/support/zensurfreier-dns-server
 	uci_add_list dhcp $cfg server "185.150.99.255" #  https://ffmuc.net/wiki/doku.php?id=knb:dohdot
-	config_get ffwizard $cfg olsr_mesh "0"
-	if [ "$olsr_mesh" -eq 1 ]; then
+	# changed: was a leftover $olsr_mesh from 30-olsrd (last enabled section),
+	# now: any enabled ether/wifi section with olsr_mesh
+	if [ "$olsr_mesh_any" -eq 1 ]; then
 		uci_remove dhcp $cfg addnhosts
 		uci_add_list dhcp $cfg addnhosts "/tmp/hosts/olsr.ipv4"
 		uci_add_list dhcp $cfg addnhosts "/etc/hosts.ff"
@@ -163,6 +154,17 @@ setup_hosts() {
 br_name="vap"
 #lan_iface="lan"
 wan_iface="wan"
+
+check_olsr_mesh() {
+	local enabled olsr_mesh
+	config_get enabled "$1" enabled "0"
+	config_get olsr_mesh "$1" olsr_mesh "0"
+	[ "$enabled" = 1 ] && [ "$olsr_mesh" = 1 ] && olsr_mesh_any=1
+}
+olsr_mesh_any=0
+config_load ffwizard
+config_foreach check_olsr_mesh ether
+config_foreach check_olsr_mesh wifi
 
 #Load dhcp config
 config_load dhcp
