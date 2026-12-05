@@ -73,6 +73,8 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 
 - `10-ffwizard-defaults.sh` schreibt `block_wan_port` nach `blockWanPort`, das niemand liest. *(behoben)*
 
+- `31-olsrd.ipv6.sh` stoppt olsrd6 bei jedem Lauf, auch wenn es nicht läuft. procd meldet dann `Command failed: Not found`. *(behoben: nur wenn olsrd6 aktiviert ist)*
+
 ## Nicht im Umfang
 
 init.d-Skripte, hotplug, rc.local.d, `console.sh`, `vpnwatchdog`, `report_crash`

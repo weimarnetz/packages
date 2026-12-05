@@ -136,8 +136,12 @@ function process(ctx) {
 	return true;
 }
 
+function enabled(name) {
+	return length(glob(`/etc/rc.d/S*${name}`) ?? []) > 0;
+}
+
 function services(ctx) {
-	let active = length(glob('/etc/rc.d/S*olsrd') ?? []) > 0;
+	let active = enabled('olsrd');
 
 	if (olsr_enabled && !active) {
 		system('/etc/init.d/olsrd enable');
@@ -148,8 +152,11 @@ function services(ctx) {
 		system('/etc/init.d/olsrd disable');
 	}
 
-	system('/etc/init.d/olsrd6 stop');
-	system('/etc/init.d/olsrd6 disable');
+	// stop on a service procd does not know prints "Command failed: Not found"
+	if (enabled('olsrd6')) {
+		system('/etc/init.d/olsrd6 stop');
+		system('/etc/init.d/olsrd6 disable');
+	}
 }
 
 return { process, services };

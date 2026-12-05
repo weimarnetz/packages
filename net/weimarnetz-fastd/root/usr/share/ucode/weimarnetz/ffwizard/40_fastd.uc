@@ -3,7 +3,7 @@
 
 'use strict';
 
-import { access, readfile, writefile } from 'fs';
+import { access, popen, readfile, writefile } from 'fs';
 
 const NAME = 'fastd';     // network and olsrd interface, peer section in profile/ffwizard
 const NET = 'vpn';        // fastd instance
@@ -128,9 +128,13 @@ function process(ctx) {
 	return true;
 }
 
-// generate_key needs the committed config
+// generate_key needs the committed config; it prints the public key
 function services(ctx) {
-	system('/etc/init.d/fastd generate_key vpn');
+	let p = popen('/etc/init.d/fastd generate_key vpn');
+	let key = trim(p?.read('all') ?? '');
+	p?.close();
+	if (length(key))
+		ctx.log(`fastd public key: ${key}`);
 	system('/etc/init.d/fastd disable');
 }
 
