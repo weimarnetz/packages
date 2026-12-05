@@ -10,8 +10,6 @@ let ipsystem = require('weimarnetz.ipsystem');
 let cursor = require('uci').cursor();
 
 const MODULE_DIR = '/usr/share/ucode/weimarnetz/ffwizard';
-const LEGACY_DIR = '/usr/lib/ffwizard.d';
-const LEGACY_RUNNER = '/usr/lib/weimarnetz/ffwizard-legacy.sh';
 const CONFIG_MD5 = '/var/run/config.md5';
 
 function log(msg) {
@@ -101,18 +99,6 @@ function run_modules(ctx) {
 	return true;
 }
 
-// shell modules, also from other packages; they share one shell like before
-function run_legacy(ctx) {
-	let files = sort(glob(`${LEGACY_DIR}/*`) ?? []);
-	if (!length(files))
-		return;
-
-	system([ '/bin/sh', LEGACY_RUNNER,
-		'' + ctx.nodenumber, ctx.random ? 'true' : 'false', ctx.community,
-		ctx.nets ? sprintf('%J', { ...ctx.nets, roaming_dhcp_offset: '' + ctx.nets.roaming_dhcp_offset }) : '',
-		...files ]);
-}
-
 mark_config_seen();
 
 let ctx = {
@@ -128,6 +114,5 @@ ctx.profile = cursor.get_all(`profile_${ctx.community}`, 'profile') ?? {};
 if (!run_modules(ctx))
 	exit(1);
 
-run_legacy(ctx);
 system('ubus call uci reload_config');
 exit(0);

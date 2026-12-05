@@ -7,8 +7,8 @@ REPO=/repo
 PKG=$REPO/utils/weimarnetz-ffwizard
 T=$PKG/tests
 OUT=/out
-EXTERNAL="$REPO/net/weimarnetz-fastd/root/usr/lib/ffwizard.d/*.sh
-	$REPO/utils/weimarnetz-metrics-exporter/root/usr/lib/ffwizard.d/*.sh"
+# ucode modules of other packages (fastd, metrics)
+EXTERNAL="$REPO/*/*/root/usr/share/ucode/weimarnetz/ffwizard/*.uc"
 CONFIGS="system network wireless dhcp olsrd ffwizard fastd prometheus-node-exporter-ucode"
 
 mkdir -p $OUT /stubs /var/run /var/lock /tmp/hosts /etc/rc.d
@@ -44,9 +44,8 @@ install_engine() {
 	else
 		cp $PKG/files/usr/sbin/ffwizard /usr/sbin/ffwizard
 		cp -r $PKG/files/usr/share/ucode/weimarnetz/* /usr/share/ucode/weimarnetz/
-		cp $PKG/files/usr/lib/weimarnetz/* /usr/lib/weimarnetz/
+		cp $EXTERNAL /usr/share/ucode/weimarnetz/ffwizard/
 	fi
-	cp $EXTERNAL /usr/lib/ffwizard.d/
 	chmod +x /usr/sbin/ffwizard
 }
 

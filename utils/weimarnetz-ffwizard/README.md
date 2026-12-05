@@ -100,15 +100,13 @@ on every change of `/etc/config/ffwizard` (`/etc/init.d/ffwizard reload`).
    `reload_config` at the end does not start ffwizard a second time.
 2. Without a valid nodenumber it stores a temporary random one (1001–1019).
 3. Runs the ucode modules in `/usr/share/ucode/weimarnetz/ffwizard/*.uc` in
-   order. All changes go into one uci cursor. If a module fails, everything is
-   reverted and ffwizard stops with exit code 1, without touching anything else.
+   order, also those of other packages. All changes go into one uci cursor. If
+   a module fails, everything is reverted and ffwizard stops with exit code 1,
+   without touching anything else.
    Otherwise all changes are committed, and then each module's `services()` runs.
    One exception: `20_network` commits `wireless` early, because `wifi config`
    only sees the committed file.
-4. Runs the shell modules in `/usr/lib/ffwizard.d/*` (also from other packages)
-   via `/usr/lib/weimarnetz/ffwizard-legacy.sh`. They share one shell, like
-   before.
-5. Calls `ubus call uci reload_config`.
+4. Calls `ubus call uci reload_config`.
 
 A ucode module looks like this:
 
@@ -147,8 +145,14 @@ Modules in this package:
 | `30_olsrd` | olsrd for IPv4: interfaces for enabled ether/wifi sections with `olsr_mesh`, HNA for the node network and custom `hna4` sections, base settings, all plugins found in `/usr/lib`. Without any mesh the olsrd config is left alone. Services: enable/restart or stop/disable olsrd, olsrd6 always off |
 | `60_dhcp` | dnsmasq (DNS servers, `.olsr` domain, olsr hosts if any enabled ether/wifi meshes), odhcpd not as main DHCP, DHCP pools for ether sections, `vap` and `roam`, none on `wan`; services: `/etc/hosts.ff` |
 
-Shell modules get `$nodenumber`, `$randomnode` (`true`/`false`), `$community`
-and `$nodedata` (`nets` as JSON), with `/lib/functions.sh` and jshn loaded.
+Modules from other packages:
+
+| Module | Package | What it does |
+|---|---|---|
+| `40_fastd` | `weimarnetz-fastd-config` | fastd instance `vpn` and peer `server` (key and remotes from the `vpn` section `fastd` of the profile, else of ffwizard), network interface `fastd`, olsrd interface `fastd`; services: `generate_key`, fastd stays disabled (started by hotplug on wan) |
+| `40_metrics` | `weimarnetz-metrics-exporter` | node exporter listens on `*` if `ffwizard.prometheus.expose_to_public` is `1`, else on `loopback` |
+
+The shell modules in `/usr/lib/ffwizard.d/` are gone; files left there are ignored.
 
 ## weimarnetz.ipsystem
 
@@ -171,9 +175,6 @@ ipsystem.cidr('10.63.16.33/28');
 Nodes above 255 continue in the next /26 of the fourth octet (256 → `10.63.1.65/26`).
 Every node gets its own /24 for roaming DHCP, starting at `100.65.0.0/24` for node 2.
 
-Shell modules in `ffwizard.d` get the same object as JSON in `$nodedata`, see
-[ffwizard](#ffwizard).
-
 ## Tests
 
 `tests/run.sh <test> [image...]` runs a test in OpenWrt rootfs containers
@@ -188,7 +189,7 @@ The workflow `.github/workflows/ffwizard-tests.yml` runs all tests on both
 releases for pushes and pull requests that touch ffwizard or the ffwizard
 modules of fastd and metrics. If a test fails, `tests/out/` is uploaded as an
 artifact. `tests/old/` holds the shell versions that the ucode ports are compared
-with. Intended behaviour changes are applied there too, marked with `# changed:`.
+with, including `40-fastd.sh` and `40-metrics.sh` from the other packages. Intended behaviour changes are applied there too, marked with `# changed:`.
 
 | Test | What it checks |
 |---|---|

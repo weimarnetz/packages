@@ -6,15 +6,15 @@ on:
     branches: [ weimarnetz-tng ]
     paths:
       - 'utils/weimarnetz-ffwizard/**'
-      - 'net/weimarnetz-fastd/root/usr/lib/ffwizard.d/**'
-      - 'utils/weimarnetz-metrics-exporter/root/usr/lib/ffwizard.d/**'
+      - 'net/weimarnetz-fastd/root/usr/share/ucode/weimarnetz/ffwizard/**'
+      - 'utils/weimarnetz-metrics-exporter/root/usr/share/ucode/weimarnetz/ffwizard/**'
       - '.github/workflows/ffwizard-tests.yml'
   pull_request:
     branches: [ weimarnetz-tng ]
     paths:
       - 'utils/weimarnetz-ffwizard/**'
-      - 'net/weimarnetz-fastd/root/usr/lib/ffwizard.d/**'
-      - 'utils/weimarnetz-metrics-exporter/root/usr/lib/ffwizard.d/**'
+      - 'net/weimarnetz-fastd/root/usr/share/ucode/weimarnetz/ffwizard/**'
+      - 'utils/weimarnetz-metrics-exporter/root/usr/share/ucode/weimarnetz/ffwizard/**'
       - '.github/workflows/ffwizard-tests.yml'
 
 permissions:

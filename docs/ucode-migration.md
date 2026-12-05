@@ -19,7 +19,7 @@ Bereits erledigt und live: owm-Exporter und Registrator (beide ucode, gemeinsame
 |---|---|---|
 | 1 | Wir übernehmen Berlins Aufbau: ein Runner lädt `NN_name.uc`-Module mit `process(ctx)` auf einem gemeinsamen uci-Cursor. Bei einem Fehler folgt `revert()`, und ffwizard bricht ab, ohne Shell-Module und ohne `reload_config`. Sonst kommt ein einziges `commit()`, dann die Services. Die Services stehen als optionales `services(ctx)` im selben Modul, nicht wie bei Berlin in einem eigenen Verzeichnis. | Bewährt und atomar. Zusammengehöriges bleibt in einer Datei. |
 | 2 | Kein `runbefore`-Guard und keine config.json | Bei uns hängt alles an der Knotennummer. ffwizard läuft bei jeder Änderung an `ffwizard` erneut, und die Eingabe ist UCI. |
-| 3 | Module liegen in `/usr/share/ucode/weimarnetz/ffwizard/`. `/usr/lib/ffwizard.d/*.sh` läuft nur noch als Legacy-Schritt **nach** Commit und Services. | Wenn `.uc` und `.sh` gemischt nach Nummer laufen, braucht es einen Commit vor jedem Shell-Modul, und das atomare Revert geht verloren. fastd (40) und dhcp (60) hängen nicht voneinander ab. |
+| 3 | Module liegen in `/usr/share/ucode/weimarnetz/ffwizard/`. `/usr/lib/ffwizard.d/*.sh` läuft nur noch als Legacy-Schritt **nach** Commit und Services (mit Schritt 4 entfallen). | Wenn `.uc` und `.sh` gemischt nach Nummer laufen, braucht es einen Commit vor jedem Shell-Modul, und das atomare Revert geht verloren. fastd (40) und dhcp (60) hängen nicht voneinander ab. |
 | 4 | Zuerst 1:1 portieren, abgesichert durch einen Golden-Test. Fehlerkorrekturen kommen danach als eigene Commits mit erklärtem Diff. | Wir können Verhaltensänderungen gezielt prüfen |
 | 5 | **IPv6 wird nicht portiert.** `settings.ipv6`, `ipv6prefix`/`ip6prefix`, DHCPv6 und RA auf vap/ether/roam entfallen. | Der gesamte IPv6-Teil hängt künftig am Babel-Modul (siehe [babel.md](babel.md)). Der alte Default-Präfix passt nicht zum neuen Adressplan, und `ula_prefix` wurde wegen eines Fehlers ohnehin nie gesetzt. |
 | 6 | Die alten Migrationen `12-migrate-system` und `19-migrate-meshwizard` streichen wir ersatzlos. | Upgrades von so alten Ständen gibt es nicht mehr. Im Zweifel muss der Knoten neu eingerichtet werden. |
@@ -45,7 +45,7 @@ Jeder Schritt ist ein eigener PR.
    - `20_network`: wifi, iwinfo, `wifi config`. *(erledigt; `wireless` wird vor `wifi config` committet, ein Revert stellt die alten Radios also nicht wieder her)*
 
    Dienstaktionen (olsrd enable/restart, cron, sysctl) wandern in `services(ctx)` des jeweiligen Moduls.
-4. **Externe Module** in ihren Paketen portieren: zuerst `40-metrics`, dann `40-fastd`. Danach braucht kein Modul mehr jshn und `nodedata`, und der Legacy-Schritt kann weg.
+4. **Externe Module** in ihren Paketen portieren: zuerst `40-metrics`, dann `40-fastd`. Danach braucht kein Modul mehr jshn und `nodedata`, und der Legacy-Schritt kann weg. *(erledigt: `40_metrics.uc` und `40_fastd.uc` liegen in ihren Paketen, `ffwizard-legacy.sh` ist entfernt)*
 5. **uci-defaults aufräumen** und ausrollen. Danach kommt Babel als erstes natives Modul.
 
 ## Bekannte Fehler im Shell-Code
@@ -65,6 +65,8 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 - `10-system.sh`: busybox `tr` kennt `[:upper:]` nicht und ersetzt stattdessen u→l und p→w. Automatisch erzeugte Hostnamen heißen deshalb `ffWeimar-…`, `ffCamblrg-…` und `ffMelsebach-…`. Das betrifft nur neue Knoten und Knoten mit Zufallsnamen, bestehende Namen werden nie neu erzeugt. *(behoben: Der Community-Name wird unverändert übernommen, also `ffWeimar`, `ffCamburg`, `ffMeusebach`.)*
 - `10-system.sh`: Ändert sich die Knotennummer, behält der Knoten seinen alten Hostnamen, z. B. `ffWeimar-42` als Knoten 43. Neu erzeugt wird der Name nur aus `OpenWrt`, `LEDE`, einem leeren Namen oder einem Zufallsnamen.
 - `10-system.sh` hängt bei jedem Lauf Werte an `/etc/sysctl.conf` an. Besser ist eine eigene Datei in `/etc/sysctl.d/`.
+
+- `40-fastd.sh` legt immer ein olsrd-Interface `fastd` an, auch ohne jedes Mesh, wenn olsrd gestoppt wird.
 
 ## Nicht im Umfang
 
