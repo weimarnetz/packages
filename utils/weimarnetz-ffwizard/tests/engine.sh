@@ -45,7 +45,6 @@ install_engine() {
 		cp $PKG/files/usr/sbin/ffwizard /usr/sbin/ffwizard
 		cp -r $PKG/files/usr/share/ucode/weimarnetz/* /usr/share/ucode/weimarnetz/
 		cp $PKG/files/usr/lib/weimarnetz/* /usr/lib/weimarnetz/
-		cp $PKG/files/usr/lib/ffwizard.d/* /usr/lib/ffwizard.d/
 	fi
 	cp $EXTERNAL /usr/lib/ffwizard.d/
 	chmod +x /usr/sbin/ffwizard

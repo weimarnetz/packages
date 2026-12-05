@@ -1,0 +1,13 @@
+set wireless.radio0=wifi-device
+set wireless.radio0.type=mac80211
+set wireless.radio0.path=platform/ahb/18100000.wmac
+set wireless.radio0.hwmode=11a
+set wireless.radio0.disabled=1
+set wireless.radio1=wifi-device
+set wireless.radio1.type=mac80211
+set wireless.radio1.path=pci0000:00/0000:00:00.0
+set wireless.radio1.band=6g
+set wireless.radio1.channel=33
+set wireless.radio1.htmode=HE80
+set wireless.radio1.disabled=1
+commit wireless

@@ -103,6 +103,8 @@ on every change of `/etc/config/ffwizard` (`/etc/init.d/ffwizard reload`).
    order. All changes go into one uci cursor. If a module fails, everything is
    reverted and ffwizard stops with exit code 1, without touching anything else.
    Otherwise all changes are committed, and then each module's `services()` runs.
+   One exception: `20_network` commits `wireless` early, because `wifi config`
+   only sees the committed file.
 4. Runs the shell modules in `/usr/lib/ffwizard.d/*` (also from other packages)
    via `/usr/lib/weimarnetz/ffwizard-legacy.sh`. They share one shell, like
    before.
@@ -141,6 +143,7 @@ Modules in this package:
 | Module | What it does |
 |---|---|
 | `10_system` | hostname (only if it is `OpenWrt`, `LEDE`, empty or a random one: `ff<community>-<nr>`, e.g. `ffWeimar-42`), timezone, location; services: sysctl panic settings, cron |
+| `20_network` | wifi: keeps a custom AP ssid (`ap_ssid`) and sets `roaming` in ffwizard, re-detects the radios with `wifi config`, replaces all wifi-ifaces. Per enabled wifi section: channel and htmode from the profile, 11s mesh iface (`<section>_11s`), `vap` and `roam` APs with bridge interfaces. Static IPs for ether sections. Removes old interfaces (`intercity*`, `wlan`, `wlanadhoc`, `wlanRADIO*`) |
 | `30_olsrd` | olsrd for IPv4: interfaces for enabled ether/wifi sections with `olsr_mesh`, HNA for the node network and custom `hna4` sections, base settings, all plugins found in `/usr/lib`. Without any mesh the olsrd config is left alone. Services: enable/restart or stop/disable olsrd, olsrd6 always off |
 | `60_dhcp` | dnsmasq (DNS servers, `.olsr` domain, olsr hosts if any enabled ether/wifi meshes), odhcpd not as main DHCP, DHCP pools for ether sections, `vap` and `roam`, none on `wan`; services: `/etc/hosts.ff` |
 

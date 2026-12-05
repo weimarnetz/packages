@@ -42,7 +42,7 @@ Jeder Schritt ist ein eigener PR.
    - `10_system` *(erledigt)*
    - `60_dhcp` *(erledigt)*
    - `30_olsrd`: 31 wird zum reinen Service-Schritt, olsrd6 bleibt aus. *(erledigt)*
-   - `20_network`: wifi, iwinfo, `wifi config`.
+   - `20_network`: wifi, iwinfo, `wifi config`. *(erledigt; `wireless` wird vor `wifi config` committet, ein Revert stellt die alten Radios also nicht wieder her)*
 
    Dienstaktionen (olsrd enable/restart, cron, sysctl) wandern in `services(ctx)` des jeweiligen Moduls.
 4. **Externe Module** in ihren Paketen portieren: zuerst `40-metrics`, dann `40-fastd`. Danach braucht kein Modul mehr jshn und `nodedata`, und der Legacy-Schritt kann weg.
@@ -57,7 +57,10 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 - `20-network.sh`: `ip6prefix` wird aus der falschen Section gelesen, und der Name passt nicht zu den Defaults. *(entfällt durch Entscheidung 5)*
 - `30-olsrd.ipv4.sh` `setup_ether` prüft `$device`, eine Variable, die aus `20-network` übrig ist. *(entfernt, die Prüfung griff nie)*
 - `30-olsrd.ipv4.sh` legt die Plugins in Verzeichnis-Reihenfolge an. *(jetzt sortiert, nur `/usr/lib`)*
-- `20-network.sh`: `bat_mesh` wird nie gesetzt, es gibt einen Tippfehler `{cfg}` und eine Verwechslung von `ffWizardDevice` und `ffwizardDevice`.
+- `20-network.sh`: `bat_mesh` wird nie gesetzt, es gibt einen Tippfehler `{cfg}` und eine Verwechslung von `ffWizardDevice` und `ffwizardDevice`. *(fällt mit dem Port weg)*
+- `20-network.sh`: Bei unbekanntem Band (z. B. `6g`) werden `channel` und `htmode` gelöscht, das Radio wird trotzdem eingeschaltet.
+- `20-network.sh`: SSIDs werden nach 32 Zeichen abgeschnitten. Bei langem `ap_ssid` im Profil fällt dabei die Knotennummer weg.
+- `20-network.sh`: Das 11s-Netz heißt `<Abschnitt>_11s`, IP und olsrd nutzen `radio<idx>_11s`. Das passt nur, solange der ffwizard-Abschnitt `radio<idx>` heißt.
 - Die Zufallsnummer wird nach dem md5-Hack nach `ffwizard` committet und löst vermutlich einen zweiten Lauf aus.
 - `10-system.sh`: busybox `tr` kennt `[:upper:]` nicht und ersetzt stattdessen u→l und p→w. Automatisch erzeugte Hostnamen heißen deshalb `ffWeimar-…`, `ffCamblrg-…` und `ffMelsebach-…`. Das betrifft nur neue Knoten und Knoten mit Zufallsnamen, bestehende Namen werden nie neu erzeugt. *(behoben: Der Community-Name wird unverändert übernommen, also `ffWeimar`, `ffCamburg`, `ffMeusebach`.)*
 - `10-system.sh`: Ändert sich die Knotennummer, behält der Knoten seinen alten Hostnamen, z. B. `ffWeimar-42` als Knoten 43. Neu erzeugt wird der Name nur aus `OpenWrt`, `LEDE`, einem leeren Namen oder einem Zufallsnamen.
