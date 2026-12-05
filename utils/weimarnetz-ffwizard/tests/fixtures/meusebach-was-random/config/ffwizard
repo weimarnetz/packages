@@ -1,0 +1,8 @@
+config node 'settings'
+	option enabled '1'
+	option nodenumber '77'
+
+config ether 'lan'
+	option enabled '1'
+	option device 'lan'
+	option olsr_mesh '1'

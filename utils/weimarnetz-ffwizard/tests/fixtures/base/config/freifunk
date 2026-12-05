@@ -1,0 +1,3 @@
+config public 'community'
+	option name 'Weimar'
+	option homepage 'https://weimarnetz.de'

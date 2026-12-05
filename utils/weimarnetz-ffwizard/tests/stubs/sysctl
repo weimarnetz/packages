@@ -1,0 +1,4 @@
+#!/bin/sh
+. /stubs/_log
+[ "$1" = -n ] && echo 1024
+exit 0

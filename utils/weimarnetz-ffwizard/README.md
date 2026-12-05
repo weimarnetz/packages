@@ -90,3 +90,114 @@ let r = http.request_json('GET', url);  // also sets r.data: the parsed JSON, or
   30s) and to the whole request.
 - Each call runs its own uloop, so it does not work inside a running uloop, for
   example in an rpcd ucode plugin. That is why the registrator is an rpcd exec plugin.
+
+## ffwizard
+
+`/usr/sbin/ffwizard` applies the ffwizard config to the system. procd runs it
+on every change of `/etc/config/ffwizard` (`/etc/init.d/ffwizard reload`).
+
+1. Marks the current ffwizard config as seen in `/var/run/config.md5`, so the
+   `reload_config` at the end does not start ffwizard a second time.
+2. Without a valid nodenumber it stores a temporary random one (1001–1019).
+3. Runs the ucode modules in `/usr/share/ucode/weimarnetz/ffwizard/*.uc` in
+   order, also those of other packages. All changes go into one uci cursor. If
+   a module fails, everything is reverted and ffwizard stops with exit code 1,
+   without touching anything else.
+   Otherwise all changes are committed, and then each module's `services()` runs.
+   One exception: `20_network` commits `wireless` early, because `wifi config`
+   only sees the committed file.
+4. Calls `ubus call uci reload_config`.
+
+A ucode module looks like this:
+
+```js
+'use strict';
+
+return {
+	// stage uci changes; return false or die() to revert everything
+	process: (ctx) => {
+		ctx.cursor.set('system', '@system[0]', 'zonename', 'Europe/Berlin');
+		return true;
+	},
+	// optional: start/stop services after the commit
+	services: (ctx) => {},
+};
+```
+
+`ctx` has:
+
+| Key | Content |
+|---|---|
+| `cursor` | the shared uci cursor |
+| `log(msg)` | logs to syslog and stderr with tag `ffwizard` |
+| `nodenumber` | int |
+| `random` | true if the nodenumber is a temporary random one |
+| `nets` | `ipsystem.node2nets(nodenumber)`, null if out of range |
+| `community` | `freifunk.community.name`, default `Weimar` |
+| `profile` | the `profile` section of `profile_<community>` |
+
+Modules in this package:
+
+| Module | What it does |
+|---|---|
+| `10_system` | hostname (only if it is `OpenWrt`, `LEDE`, empty or a random one: `ff<community>-<nr>`, e.g. `ffWeimar-42`), timezone, location; services: sysctl panic settings, cron |
+| `20_network` | wifi: keeps a custom AP ssid (`ap_ssid`) and sets `roaming` in ffwizard, re-detects the radios with `wifi config`, replaces all wifi-ifaces. Per enabled wifi section: channel and htmode from the profile, 11s mesh iface (`<section>_11s`), `vap` and `roam` APs with bridge interfaces. Static IPs for ether sections. Removes old interfaces (`intercity*`, `wlan`, `wlanadhoc`, `wlanRADIO*`) |
+| `30_olsrd` | olsrd for IPv4: interfaces for enabled ether/wifi sections with `olsr_mesh`, HNA for the node network and custom `hna4` sections, base settings, all plugins found in `/usr/lib`. Without any mesh the olsrd config is left alone. Services: enable/restart or stop/disable olsrd, olsrd6 always off |
+| `60_dhcp` | dnsmasq (DNS servers, `.olsr` domain, olsr hosts if any enabled ether/wifi meshes), odhcpd not as main DHCP, DHCP pools for ether sections, `vap` and `roam`, none on `wan`; services: `/etc/hosts.ff` |
+
+Modules from other packages:
+
+| Module | Package | What it does |
+|---|---|---|
+| `40_fastd` | `weimarnetz-fastd-config` | fastd instance `vpn` and peer `server` (key and remotes from the `vpn` section `fastd` of the profile, else of ffwizard), network interface `fastd`, olsrd interface `fastd`; services: `generate_key`, fastd stays disabled (started by hotplug on wan) |
+| `40_metrics` | `weimarnetz-metrics-exporter` | node exporter listens on `*` if `ffwizard.prometheus.expose_to_public` is `1`, else on `loopback` |
+
+The shell modules in `/usr/lib/ffwizard.d/` are gone; files left there are ignored.
+
+## weimarnetz.ipsystem
+
+Derives all networks of a node from its nodenumber (2–1020, `10.63.x.y`).
+
+```js
+let ipsystem = require('weimarnetz.ipsystem');
+
+let nets = ipsystem.node2nets(16);   // null if out of range
+// { node_net: '10.63.16.1/26', wifi: '10.63.16.1/27', lan: '10.63.16.33/28',
+//   radio0_mesh: '10.63.16.48/32', radio1_mesh: …, radio0_11s: …, radio1_11s: …,
+//   vpn_ip: '10.63.16.62/16', roaming_block: '100.64.0.1/10',
+//   roaming_net: '100.65.14.0/24', roaming_gw: '100.64.0.1',
+//   roaming_dhcp_offset: 69119 }
+
+ipsystem.cidr('10.63.16.33/28');
+// { ip, prefix: 28, netmask, network, broadcast, size: 16 }, replaces ipcalc.sh
+```
+
+Nodes above 255 continue in the next /26 of the fourth octet (256 → `10.63.1.65/26`).
+Every node gets its own /24 for roaming DHCP, starting at `100.65.0.0/24` for node 2.
+
+## Tests
+
+`tests/run.sh <test> [image...]` runs a test in OpenWrt rootfs containers
+(Docker), by default 24.10 and 25.12. It exits with 1 if a test fails.
+
+```sh
+sh utils/weimarnetz-ffwizard/tests/run.sh engine.sh
+sh utils/weimarnetz-ffwizard/tests/run.sh ipsystem.sh openwrt/rootfs:x86-64-25.12.0
+```
+
+The workflow `.github/workflows/ffwizard-tests.yml` runs all tests on both
+releases for pushes and pull requests that touch ffwizard or the ffwizard
+modules of fastd and metrics. If a test fails, `tests/out/` is uploaded as an
+artifact. `tests/old/` holds the shell versions that the ucode ports are compared
+with, including `40-fastd.sh` and `40-metrics.sh` from the other packages. Intended behaviour changes are applied there too, marked with `# changed:`.
+
+| Test | What it checks |
+|---|---|
+| `ipsystem.sh` | `node2nets` against the old shell code for all nodenumbers and invalid input, `cidr` against `ipcalc.sh` |
+| `engine.sh` | golden test: old shell engine and new engine on the same `fixtures/`, then compares the configs (`uci export`), `/etc/hosts.ff`, `sysctl.conf`, `config.md5`, `/etc/rc.d` and the calls of the stubs |
+| `modules.sh` | module loader: commit and services on success, revert and nothing else on failure |
+
+For `engine.sh`, `stubs/` replaces ubus (iwinfo, board), `wifi config`, `iw`,
+`sysctl` and the init scripts. Each fixture can provide `wifi-detect` (uci batch
+for `wifi config`), `hwmodes.phyN`, `iw.phyN` and `enabled-services` (init scripts enabled before the run). The stub calls are compared sorted, because ucode modules start services after the commit. `run.sh` writes the results to
+`tests/out/` and shows a diff if old and new differ.
