@@ -15,7 +15,7 @@ define Package/weimarnetz-metrics-exporter
   # ubus olsrinfo comes from luci-app-olsr or weimarnetz-olsrinfo (they
   # conflict); the image package list has to pick one of them
   # runtime only: listed in the package, but not built along with it
-  EXTRA_DEPENDS:=olsrd-mod-jsoninfo (>=0), prometheus-node-exporter-ucode (>=0)
+  EXTRA_DEPENDS:=weimarnetz-ffwizard (>=3.0.0), olsrd-mod-jsoninfo (>=0), prometheus-node-exporter-ucode (>=0)
 endef
 
 define Package/weimarnetz-metrics-exporter/description

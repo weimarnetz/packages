@@ -1,6 +1,6 @@
 # ffwizard nach ucode – Planung
 
-Stand: 2026-12-03 · Status: beschlossen, Umsetzung beginnt mit Schritt 1
+Stand: 2026-12-05 · Status: Schritte 1–5 umgesetzt, Ausrollen offen
 
 ## Ziel
 
@@ -46,7 +46,10 @@ Jeder Schritt ist ein eigener PR.
 
    Dienstaktionen (olsrd enable/restart, cron, sysctl) wandern in `services(ctx)` des jeweiligen Moduls.
 4. **Externe Module** in ihren Paketen portieren: zuerst `40-metrics`, dann `40-fastd`. Danach braucht kein Modul mehr jshn und `nodedata`, und der Legacy-Schritt kann weg. *(erledigt: `40_metrics.uc` und `40_fastd.uc` liegen in ihren Paketen, `ffwizard-legacy.sh` ist entfernt)*
-5. **uci-defaults aufräumen** und ausrollen. Danach kommt Babel als erstes natives Modul.
+5. **uci-defaults aufräumen** und ausrollen. Danach kommt Babel als erstes natives Modul. *(erledigt bis auf das Ausrollen)*
+   - `12-migrate-system` und `19-migrate-meshwizard` sind gestrichen.
+   - `10-ffwizard-defaults` setzt `block_wan_port` statt des ungenutzten `blockWanPort` und entfernt `blockWanPort`, `ipv6` und `ipv6prefix`.
+   - ffwizard 3.0.0; fastd und metrics verlangen `weimarnetz-ffwizard (>=3.0.0)`.
 
 ## Bekannte Fehler im Shell-Code
 
@@ -67,6 +70,8 @@ Diese Fehler korrigieren wir nach dem 1:1-Port, oder sie fallen durch Entscheidu
 - `10-system.sh` hängt bei jedem Lauf Werte an `/etc/sysctl.conf` an. Besser ist eine eigene Datei in `/etc/sysctl.d/`.
 
 - `40-fastd.sh` legt immer ein olsrd-Interface `fastd` an, auch ohne jedes Mesh, wenn olsrd gestoppt wird.
+
+- `10-ffwizard-defaults.sh` schreibt `block_wan_port` nach `blockWanPort`, das niemand liest. *(behoben)*
 
 ## Nicht im Umfang
 
