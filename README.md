@@ -40,12 +40,15 @@ The `weimarnetz-tng` branch is the **stable** branch. All development happens in
 - **Stable feed**: Packages are built and uploaded automatically when a PR is merged into `weimarnetz-tng`.
 - **Testing feed**: Any branch can be built into the testing feed by manually triggering the build workflow via *Actions → Weimarnetz Package Build → Run workflow*.
 
-Devices can subscribe to either feed:
+Feeds live at `https://buildbot.weimarnetz.de/builds/brauhaus/packages/<channel>/<openwrt_release>/<target>/<subtarget>/<feed>`, with `<channel>` being `stable` or `testing` and `<feed>` being `weimarnetz_packages` or `freifunk_packages`.
 
-```
-# Stable (default)
-src/gz weimarnetz_stable https://buildbot.weimarnetz.de/brauhaus/packages/stable/<openwrt_release>/<target>/<subtarget>/weimarnetz
+Feed configuration on the device is shipped as packages:
 
-# Testing
-src/gz weimarnetz_testing https://buildbot.weimarnetz.de/brauhaus/packages/testing/<openwrt_release>/<target>/<subtarget>/weimarnetz
-```
+| Package | Package manager | Adds |
+|---|---|---|
+| `weimarnetz-feed-apk` | apk (25.12+) | stable feeds, signing key, Weimarnetz ASU |
+| `weimarnetz-feed-opkg` | opkg (24.10) | stable feeds, signing key |
+| `weimarnetz-feed-apk-testing` | apk (25.12+) | testing feeds, in addition to stable |
+| `weimarnetz-feed-opkg-testing` | opkg (24.10) | testing feeds, in addition to stable |
+
+With a testing package installed, both channels are active and the package manager installs whichever version is higher. This relies on version bumps in every change (see above). The Firmware Selector offers a checkbox that builds images with the testing feeds and the matching testing package.
