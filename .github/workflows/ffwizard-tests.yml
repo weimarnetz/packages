@@ -1,0 +1,46 @@
+name: ffwizard Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ weimarnetz-tng ]
+    paths:
+      - 'utils/weimarnetz-ffwizard/**'
+      - 'net/weimarnetz-fastd/root/usr/share/ucode/weimarnetz/ffwizard/**'
+      - 'utils/weimarnetz-metrics-exporter/root/usr/share/ucode/weimarnetz/ffwizard/**'
+      - '.github/workflows/ffwizard-tests.yml'
+  pull_request:
+    branches: [ weimarnetz-tng ]
+    paths:
+      - 'utils/weimarnetz-ffwizard/**'
+      - 'net/weimarnetz-fastd/root/usr/share/ucode/weimarnetz/ffwizard/**'
+      - 'utils/weimarnetz-metrics-exporter/root/usr/share/ucode/weimarnetz/ffwizard/**'
+      - '.github/workflows/ffwizard-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [ ipsystem.sh, modules.sh, engine.sh ]
+        image:
+          - openwrt/rootfs:x86-64-24.10.4
+          - openwrt/rootfs:x86-64-25.12.0
+    name: ${{ matrix.test }} (${{ matrix.image }})
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run test
+        run: sh utils/weimarnetz-ffwizard/tests/run.sh ${{ matrix.test }} ${{ matrix.image }}
+
+      - name: Upload results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ffwizard-${{ matrix.test }}-${{ strategy.job-index }}
+          path: utils/weimarnetz-ffwizard/tests/out/
+          if-no-files-found: ignore

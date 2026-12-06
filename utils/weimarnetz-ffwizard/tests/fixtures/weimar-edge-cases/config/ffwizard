@@ -1,0 +1,33 @@
+config node 'settings'
+	option enabled '1'
+	option nodenumber '1000'
+
+config ether 'lan'
+	option enabled '1'
+	option device 'lan'
+	option olsr_mesh '0'
+
+config ether 'nodevice'
+	option enabled '1'
+	option device 'none'
+
+config ether 'unknown'
+	option enabled '1'
+	option device 'foo'
+
+config wifi 'radio0'
+	option enabled '1'
+	option idx '0'
+	option olsr_mesh '1'
+	option vap '1'
+
+config wifi 'radio1'
+	option enabled '1'
+	option idx '1'
+	option olsr_mesh '0'
+	option vap '0'
+	option roaming '0'
+
+config wifi 'radio2'
+	option enabled '1'
+	option idx '-1'

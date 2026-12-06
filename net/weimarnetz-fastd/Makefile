@@ -1,8 +1,8 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=weimarnetz-fastd-config
-PKG_VERSION:=1.0.1
-PKG_RELEASE:=1
+PKG_VERSION:=1.1.0
+PKG_RELEASE:=2
 
 include $(INCLUDE_DIR)/package.mk
 
@@ -14,7 +14,7 @@ define Package/weimarnetz-fastd-config
   PKGARCH:=all
   DEPENDS:=+weimarnetz-ffwizard
   # runtime only: listed in the package, but not built along with it
-  EXTRA_DEPENDS:=fastd (>=0), kmod-l2tp (>=0), kmod-l2tp-eth (>=0)
+  EXTRA_DEPENDS:=weimarnetz-ffwizard (>=3.0.0), fastd (>=0), kmod-l2tp (>=0), kmod-l2tp-eth (>=0)
 endef
 
 define Package/weimarnetz-fastd-config/description
