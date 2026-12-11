@@ -133,6 +133,7 @@ return {
 | `nodenumber` | int |
 | `random` | true if the nodenumber is a temporary random one |
 | `nets` | `ipsystem.node2nets(nodenumber)`, null if out of range |
+| `nets6` | `ipsystem.node2nets6(nodenumber, profile.ula_prefix)`, null if out of range or no `ula_prefix` |
 | `community` | `freifunk.community.name`, default `Weimar` |
 | `profile` | the `profile` section of `profile_<community>` |
 
@@ -143,6 +144,7 @@ Modules in this package:
 | `10_system` | hostname (only if it is `OpenWrt`, `LEDE`, empty or a random one: `ff<community>-<nr>`, e.g. `ffWeimar-42`), timezone, location; services: sysctl panic settings, cron |
 | `20_network` | wifi: keeps a custom AP ssid (`ap_ssid`) and sets `roaming` in ffwizard, re-detects the radios with `wifi config`, replaces all wifi-ifaces. Per enabled wifi section: channel and htmode from the profile, 11s mesh iface (`<section>_11s`), `vap` and `roam` APs with bridge interfaces. Static IPs for ether sections. Removes old interfaces (`intercity*`, `wlan`, `wlanadhoc`, `wlanRADIO*`) |
 | `30_olsrd` | olsrd for IPv4: interfaces for enabled ether/wifi sections with `olsr_mesh`, HNA for the node network and custom `hna4` sections, base settings, all plugins found in `/usr/lib`. Without any mesh the olsrd config is left alone. Services: enable/restart or stop/disable olsrd, olsrd6 always off |
+| `35_babel` | babeld for IPv6 inside the mesh, only if `/etc/init.d/babeld` exists and the profile has `ula_prefix` (see `docs/babel.md`). Replaces all `general`, `interface` and `filter` sections of `/etc/config/babeld` (own additions go into `/etc/babeld.conf`): ether and wifi sections with `olsr_mesh` by device name, the 11s wifi-iface gets the fixed ifname `mesh<idx>` for that. Announces only the own /60 and accepts only routes from the /48, no default route. Network: `babel_node` (node address on `lo`) and the route6 `babel_unreachable` for the /60, both removed again without babeld. Firewall untouched. Services: enables babeld, then `reload` if it runs, else `restart` (not via `reload_config`, which skips configs that are new since its last run, as right after installing babeld) |
 | `60_dhcp` | dnsmasq (DNS servers, `.olsr` domain, olsr hosts if any enabled ether/wifi meshes), odhcpd not as main DHCP, DHCP pools for ether sections, `vap` and `roam`, none on `wan`; services: `/etc/hosts.ff` |
 
 Modules from other packages:
@@ -175,6 +177,17 @@ ipsystem.cidr('10.63.16.33/28');
 Nodes above 255 continue in the next /26 of the fourth octet (256 → `10.63.1.65/26`).
 Every node gets its own /24 for roaming DHCP, starting at `100.65.0.0/24` for node 2.
 
+IPv6 (for Babel, see `docs/babel.md`): every node gets a /60 from the
+community's ULA /48 (option `ula_prefix` in the profile), with the nodenumber
+as three hex nibbles.
+
+```js
+ipsystem.node2nets6(52, 'fd12:3456:789a::/48');   // null if out of range or no ULA /48
+// { ula_net6: 'fd12:3456:789a::/48', node_net6: 'fd12:3456:789a:340::/60',
+//   wifi6: 'fd12:3456:789a:340::/64', lan6: 'fd12:3456:789a:341::/64',
+//   node_ip6: 'fd12:3456:789a:34f::1/128' }
+```
+
 ## Tests
 
 `tests/run.sh <test> [image...]` runs a test in OpenWrt rootfs containers
@@ -193,9 +206,10 @@ with, including `40-fastd.sh` and `40-metrics.sh` from the other packages. Inten
 
 | Test | What it checks |
 |---|---|
-| `ipsystem.sh` | `node2nets` against the old shell code for all nodenumbers and invalid input, `cidr` against `ipcalc.sh` |
+| `ipsystem.sh` | `node2nets` against the old shell code for all nodenumbers and invalid input, `cidr` against `ipcalc.sh`, `node2nets6` examples, invalid input and unique /60s |
 | `engine.sh` | golden test: old shell engine and new engine on the same `fixtures/`, then compares the configs (`uci export`), `/etc/hosts.ff`, `sysctl.conf`, `config.md5`, `/etc/rc.d` and the calls of the stubs |
 | `modules.sh` | module loader: commit and services on success, revert and nothing else on failure |
+| `babel.sh` | `35_babel` with the real babeld package (needs network): uci config, the file the package's init script generates from it, babeld accepts it, cleanup after removing babeld |
 
 For `engine.sh`, `stubs/` replaces ubus (iwinfo, board), `wifi config`, `iw`,
 `sysctl` and the init scripts. Each fixture can provide `wifi-detect` (uci batch
