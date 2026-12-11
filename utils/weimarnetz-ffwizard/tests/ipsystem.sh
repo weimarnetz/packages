@@ -51,4 +51,51 @@ for c in 10.63.2.1/26 10.63.2.33/28 10.63.255.254/27 10.63.4.62/16 10.63.4.48/32
 done
 [ $fail = 0 ] && echo "cidr: ok"
 
+# node2nets6(): examples, invalid input, all nodenumbers unique and inside the /48
+ucode -e '
+	let ips = require("weimarnetz.ipsystem"), bad = 0;
+	let ula = "fd12:3456:789a::/48";
+	let check = (name, got, exp) => {
+		if (sprintf("%J", got) != sprintf("%J", exp)) {
+			printf("node2nets6 %s: got %J, expected %J\n", name, got, exp);
+			bad++;
+		}
+	};
+
+	check("52", ips.node2nets6(52, ula), {
+		ula_net6:  "fd12:3456:789a::/48",
+		node_net6: "fd12:3456:789a:340::/60",
+		wifi6:     "fd12:3456:789a:340::/64",
+		lan6:      "fd12:3456:789a:341::/64",
+		node_ip6:  "fd12:3456:789a:34f::1/128",
+	});
+	check("1020", ips.node2nets6(1020, ula)?.node_net6, "fd12:3456:789a:3fc0::/60");
+	check("no /48", ips.node2nets6(2, "fd12:3456:789a::")?.lan6, "fd12:3456:789a:21::/64");
+	check("short", ips.node2nets6(2, "fd10:63::/48"), {
+		ula_net6:  "fd10:63::/48",
+		node_net6: "fd10:63:0:20::/60",
+		wifi6:     "fd10:63:0:20::/64",
+		lan6:      "fd10:63:0:21::/64",
+		node_ip6:  "fd10:63:0:2f::1/128",
+	});
+
+	for (let c in [ [ 1, ula ], [ 1021, ula ], [ "abc", ula ], [ 2, null ], [ 2, "" ],
+			[ 2, "fd12:3456:789a::/56" ], [ 2, "fd12:3456:789a:1::/48" ],
+			[ 2, "2001:db8:1::/48" ], [ 2, "10.63.0.0/16" ] ])
+		check(`${c[0]} ${c[1]}`, ips.node2nets6(c[0], c[1]), null);
+
+	let seen = {};
+	for (let n = 2; n <= 1020; n++) {
+		let net = ips.node2nets6(n, ula).node_net6;
+		if (seen[net] || substr(net, 0, 15) != "fd12:3456:789a:") {
+			printf("node2nets6 %d: %s not unique or outside the /48\n", n, net);
+			bad++;
+		}
+		seen[net] = true;
+	}
+
+	printf("node2nets6: %s\n", bad ? `${bad} failed` : "ok");
+	exit(bad ? 1 : 0);
+' || fail=1
+
 exit $fail

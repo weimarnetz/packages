@@ -96,8 +96,46 @@ function node2nets(nodenumber, opts) {
 	};
 }
 
+// "fdxx:xxxx:xxxx::/48" -> its first 6 bytes; null unless a ULA /48
+function ula48(s) {
+	let m = match(type(s) == 'string' ? s : '', /^([0-9a-fA-F:]+)(\/48)?$/);
+	let a = m ? iptoarr(m[1]) : null;
+	if (length(a) != 16 || a[0] != 0xfd)
+		return null;
+	for (let i = 6; i < 16; i++)
+		if (a[i])
+			return null;
+	return slice(a, 0, 6);
+}
+
+// IPv6 networks of a node: an /60 per node in the community's ULA /48, the
+// nodenumber as three hex nibbles, see docs/babel.md; null if out of range or
+// without a valid ULA prefix
+function node2nets6(nodenumber, ula_prefix, opts) {
+	let o = { ...DEFAULTS, ...(opts ?? {}) };
+	let nr = int(nodenumber);
+	let base = ula48(ula_prefix);
+
+	if (!base || type(nr) != 'int' || nr < o.range_start || nr > o.range_end || nr > 0xfff)
+		return null;
+
+	let net = (s, suffix) => {
+		let v = (nr << 4) | s;
+		return arrtoip([ ...base, v >> 8, v & 255, 0, 0, 0, 0, 0, 0, 0, suffix ]);
+	};
+
+	return {
+		ula_net6:  `${arrtoip([ ...base, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ])}/48`,
+		node_net6: `${net(0, 0)}/60`,
+		wifi6:     `${net(0, 0)}/64`,
+		lan6:      `${net(1, 0)}/64`,
+		node_ip6:  `${net(15, 1)}/128`,
+	};
+}
+
 return {
 	node2nets,
+	node2nets6,
 	cidr,
 	ip2int,
 	int2ip,

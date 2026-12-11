@@ -109,6 +109,7 @@ let ctx = {
 };
 ctx.nets = ipsystem.node2nets(ctx.nodenumber);
 ctx.profile = cursor.get_all(`profile_${ctx.community}`, 'profile') ?? {};
+ctx.nets6 = ipsystem.node2nets6(ctx.nodenumber, ctx.profile.ula_prefix);
 
 // on failure nothing was committed; leave the system as it is
 if (!run_modules(ctx))
