@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        test: [ ipsystem.sh, modules.sh, engine.sh, babel.sh ]
+        test: [ ipsystem.sh, modules.sh, engine.sh, babel.sh, owe.sh ]
         image:
           - openwrt/rootfs:x86-64-24.10.4
           - openwrt/rootfs:x86-64-25.12.0

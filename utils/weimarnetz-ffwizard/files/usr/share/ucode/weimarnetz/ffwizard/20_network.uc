@@ -1,9 +1,9 @@
-// ffwizard module: wifi devices and ifaces (11s, vap, roaming), network interfaces, see README.md
+// ffwizard module: wifi devices and ifaces (11s, vap with optional OWE, roaming), network interfaces, see README.md
 // SPDX-License-Identifier: GPL-2.0-only
 
 'use strict';
 
-import { popen } from 'fs';
+import { popen, access } from 'fs';
 
 let ipsystem = require('weimarnetz.ipsystem');
 
@@ -11,6 +11,8 @@ const RANDOM_SSID_PREFIX = 'random setup wn ssid';
 const LEGACY_RATES = '12000 18000 24000 36000 48000 54000';
 const VAP = 'vap';
 const ROAM = 'roam';
+const HOSTAPD = '/usr/sbin/hostapd';
+const OWE_SUFFIX = ' OWE';
 
 // the ubus CLI instead of the ubus module, so the tests can stub it
 function ubus_call(object, method, args) {
@@ -59,6 +61,12 @@ function need_legacy_wifi_rates() {
 	return num(v[0]) * 1000 + num(v[1]) < 25012;
 }
 
+// OpenWrt's hostapd answers "hostapd -v<feature>" with exit code 0 if built in;
+// wpad-mesh-* has no OWE, wpad-* (full) and wpad-basic-* have it
+function has_owe() {
+	return access(HOSTAPD) && system(`${HOSTAPD} -vowe >/dev/null 2>&1`) == 0;
+}
+
 function ensure_wifi_section(c, device) {
 	c.set('ffwizard', device, 'wifi');
 }
@@ -69,7 +77,7 @@ function preserve_ssid(c, s) {
 	if (!length(device) || length(c.get('ffwizard', device, 'ap_ssid')))
 		return;
 	let network = type(s.network) == 'array' ? join(' ', s.network) : s.network;
-	if (s.mode != 'ap' || network == ROAM)
+	if (s.mode != 'ap' || network == ROAM || s.encryption == 'owe')
 		return;
 	ensure_wifi_section(c, device);
 	let ssid = s.ssid;
@@ -214,7 +222,37 @@ function setup_wifi(ctx, s) {
 			ap_ssid = substr(sprintf(profile.ap_ssid ?? '', ctx.nodenumber), 0, 32);
 		if (ctx.random)
 			ap_ssid = `${RANDOM_SSID_PREFIX} ${ctx.nodenumber}`;
-		add_iface(c, `wifinet${idx}_vap`, { device, mode: 'ap', network: VAP, ssid: ap_ssid });
+		// per node, for all radios: the same ssid with and without OWE
+		// would depend on the band a client picks
+		let owe = c.get('ffwizard', 'settings', 'owe') == '1';
+		if (owe && !has_owe()) {
+			owe = false;
+			ctx.log(`${cfg}: OWE not supported by hostapd, needs wpad-mbedtls or similar`);
+		}
+		// transition mode: open AP for all clients, hidden OWE AP that capable
+		// clients switch to; both point to each other by ifname
+		add_iface(c, `wifinet${idx}_vap`, {
+			device,
+			mode: 'ap',
+			network: VAP,
+			ssid: ap_ssid,
+			ifname: owe ? `vap${idx}` : null,
+			owe_transition_ifname: owe ? `vapowe${idx}` : null,
+		});
+		if (owe) {
+			ctx.log(`${cfg}: OWE transition mode`);
+			add_iface(c, `wifinet${idx}_vapowe`, {
+				device,
+				mode: 'ap',
+				network: VAP,
+				ssid: substr(ap_ssid, 0, 32 - length(OWE_SUFFIX)) + OWE_SUFFIX,
+				encryption: 'owe',
+				ieee80211w: '2',
+				hidden: '1',
+				ifname: `vapowe${idx}`,
+				owe_transition_ifname: `vap${idx}`,
+			});
+		}
 		setup_bridge(ctx, VAP, ctx.nets?.wifi);
 	}
 
