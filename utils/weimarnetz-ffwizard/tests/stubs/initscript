@@ -1,0 +1,9 @@
+#!/bin/sh
+. /stubs/_log
+# enable/disable like rc.common, so "find /etc/rc.d/S*name" works
+name=$(basename "$0")
+case "$1" in
+	enable) ln -sf "../init.d/$name" "/etc/rc.d/S65$name" ;;
+	disable) rm -f /etc/rc.d/S*"$name" ;;
+esac
+exit 0

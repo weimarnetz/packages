@@ -1,0 +1,2 @@
+# sourced by the stubs: records every call for the golden test
+echo "$(basename "$0") $*" >> /tmp/stub.log

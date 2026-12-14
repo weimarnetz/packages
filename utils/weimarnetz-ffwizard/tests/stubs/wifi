@@ -1,0 +1,5 @@
+#!/bin/sh
+. /stubs/_log
+# "wifi config" detects the radios of the fixture
+[ "$1" = config ] && [ -f /fixture/wifi-detect ] && uci -q batch < /fixture/wifi-detect
+exit 0

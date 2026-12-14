@@ -1,0 +1,15 @@
+config wifi-device 'radio0'
+	option type 'mac80211'
+	option hwmode '11a'
+
+config wifi-iface 'wifinet0_vap'
+	option device 'radio0'
+	option mode 'ap'
+	option network 'vap'
+	option ssid 'random setup wn ssid 1001'
+
+config wifi-iface 'custom_radio1'
+	option device 'radio1'
+	option mode 'ap'
+	option network 'lan'
+	option ssid 'Mein eigenes WLAN'

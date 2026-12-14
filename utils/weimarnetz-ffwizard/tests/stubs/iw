@@ -1,0 +1,4 @@
+#!/bin/sh
+. /stubs/_log
+[ "$2" = info ] && cat "/fixture/iw.$1" 2>/dev/null
+exit 0

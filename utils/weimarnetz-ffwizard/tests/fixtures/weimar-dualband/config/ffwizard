@@ -1,0 +1,48 @@
+config node 'settings'
+	option ipschema 'ffweimar'
+	option restrict '1'
+	option blockWanPort '0'
+	option ipv6 '0'
+	option ipv6prefix 'fd42:7ceb:f2ff::/48'
+	option firstboot '0'
+	option enabled '1'
+	option nodenumber '42'
+	option location 'Theaterplatz'
+	option latitude '50.979'
+	option longitude '11.326'
+
+config ether 'lan'
+	option enabled '1'
+	option device 'lan'
+	option olsr_mesh '1'
+
+config wifi 'radio0'
+	option enabled '1'
+	option idx '0'
+	option olsr_mesh '1'
+	option vap '1'
+
+config wifi 'radio1'
+	option enabled '1'
+	option idx '1'
+	option olsr_mesh '1'
+	option vap '1'
+
+config vpn 'vpn'
+	option enabled '1'
+	option olsr_mesh '1'
+	option mode 'all'
+	option paranoia '1'
+
+config olsr 'olsr'
+	list service 'http://kiste.olsr:80|tcp|kiste'
+
+config hna4
+	option netaddr '192.168.42.0'
+	option netmask '255.255.255.0'
+
+config fastd 'fastd'
+	option offload_l2tp '0'
+
+config prometheus 'prometheus'
+	option expose_to_public '1'
