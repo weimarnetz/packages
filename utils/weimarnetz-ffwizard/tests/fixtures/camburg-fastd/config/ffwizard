@@ -1,0 +1,13 @@
+config node 'settings'
+	option enabled '1'
+	option nodenumber '500'
+
+config ether 'lan'
+	option enabled '1'
+	option device 'lan'
+	option olsr_mesh '0'
+
+config vpn 'fastd'
+	option offload_l2tp '1'
+	option pubkey 'bbbb2222'
+	list url '"fastd.v.weimarnetz.de" port 10000'

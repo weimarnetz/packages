@@ -1,0 +1,13 @@
+#!/bin/sh
+. /stubs/_log
+# ubus call <object> <method> [json]
+case "$2 $3" in
+	"iwinfo phyname")
+		r=$(echo "$4" | sed -n 's/.*radio\([0-9]*\).*/\1/p'); echo "{ \"phyname\": \"phy$r\" }" ;;
+	"iwinfo info")
+		p=$(echo "$4" | sed -n 's/.*"\(phy[0-9]*\)".*/\1/p')
+		echo "{ \"hwmodes\": $(cat /fixture/hwmodes.$p 2>/dev/null || echo '[]') }" ;;
+	"system board")
+		. /etc/openwrt_release; echo "{ \"release\": { \"version\": \"$DISTRIB_RELEASE\" } }" ;;
+esac
+exit 0

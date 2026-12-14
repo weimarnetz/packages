@@ -24,6 +24,13 @@ return view.extend({
 		restrict = generalSettings.option(form.Flag, "block_wan_port", _("Zugriff auf WAN-Port sperren"), _("Mit dieser Option kann der WAN-Port (das ist der Port, über den das Internet angeschlossen wird) für den Zugriff von außen gesperrt werden. Eine Änderung erfordert aktuell einen Neustart des Routers."));
 		restrict.rmempty = false;
 
+		// only if hostapd is built with OWE (wpad-mbedtls, not wpad-mesh-mbedtls)
+		if (L.hasSystemFeature('hostapd', 'owe')) {
+			var owe = generalSettings.option(form.Flag, "owe", _("Access Point verschlüsseln (OWE)"), _("Verschlüsselt den Access Point auf allen WLAN-Geräten ohne Passwort (Opportunistic Wireless Encryption). Geräte, die das können, verbinden sich automatisch verschlüsselt, alle anderen weiter unverschlüsselt. Das Roamingnetz bleibt unverschlüsselt."));
+			owe.rmempty = false;
+			owe.default = '0';
+		}
+
 		var vpnEnable = vpnSettings.option(form.Flag, 'enabled', _('VPN aktivieren'), _('Soll VPN überhaupt aktiviert werden?'));
 		vpnEnable.rmempty = false;
 		vpnEnable.default = '1';

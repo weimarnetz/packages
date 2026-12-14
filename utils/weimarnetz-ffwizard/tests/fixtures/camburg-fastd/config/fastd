@@ -1,0 +1,15 @@
+config fastd 'vpn'
+	option enabled '1'
+	option secret 'geheim'
+	option mtu '1400'
+
+config peer 'server'
+	option enabled '1'
+	option key 'old'
+
+config peer 'backup'
+	option enabled '1'
+	option net 'vpn'
+
+config peer_group 'grp'
+	option enabled '1'
